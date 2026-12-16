@@ -16,6 +16,8 @@ export const TALECLUE_OPTIONS = {
   maxPlayers: [3, 4, 5, 6, 7, 8],
 };
 
+export const WHOAMI_OPTIONS = { minutes: [3, 5, 7], rounds: [1, 2, 3] };
+
 /** Adds a saved value that is not a preset (older rooms), in order, so the select never shows blank. */
 export function withCurrent(options: number[], current: number): number[] {
   if (options.includes(current)) return options;

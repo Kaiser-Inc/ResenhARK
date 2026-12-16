@@ -5,6 +5,7 @@ import { HitlineLobby } from "@/components/lobby/hitline-lobby";
 import { HowToPlay } from "@/components/lobby/how-to-play";
 import { HuehintConfigForm } from "@/components/lobby/huehint-config-form";
 import { TaleclueConfigForm } from "@/components/lobby/taleclue-config-form";
+import { WhoamiConfigForm } from "@/components/lobby/whoami-config-form";
 import { RoomHeader } from "@/components/room/room-header";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -17,7 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { type Send, gameErrorMessage } from "@/lib/game-errors";
-import type { RoomView } from "@resenhark/shared";
+import { type RoomView, WHOAMI_MAX_PLAYERS, WHOAMI_MIN_PLAYERS } from "@resenhark/shared";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -25,7 +26,9 @@ const GAMES = [
   { value: "hitline", label: "Hitline" },
   { value: "huehint", label: "Huehint" },
   { value: "taleclue", label: "Taleclue" },
+  { value: "whoami", label: "$sudo whoami" },
 ];
+const MIN_PLAYERS = { hitline: 1, huehint: 1, taleclue: 3, whoami: WHOAMI_MIN_PLAYERS };
 
 export function LobbyPanel({
   room,
@@ -37,13 +40,15 @@ export function LobbyPanel({
   const owner = room.members.find((m) => m.id === room.ownerId);
   const { lobby } = room;
   const taleclue = lobby.selectedGame === "taleclue";
+  const whoami = lobby.selectedGame === "whoami";
   const hitline = lobby.selectedGame === "hitline";
   const running = room.game !== null && room.game.view.phase !== "game-over";
   const disabled = !connected || running;
-  const enoughPlayers = !taleclue || room.members.filter((member) => member.online).length >= 3;
+  const online = room.members.filter((member) => member.online).length;
+  const enoughPlayers = online >= MIN_PLAYERS[lobby.selectedGame];
   async function act(event: string, payload?: unknown) {
     const ack = await send(event, payload);
-    if (!ack.ok) toast.error(gameErrorMessage(ack.error, taleclue ? "taleclue" : undefined));
+    if (!ack.ok) toast.error(gameErrorMessage(ack.error, lobby.selectedGame));
     return ack;
   }
   async function configure(event: string, payload?: unknown) {
@@ -59,7 +64,9 @@ export function LobbyPanel({
               ? "Escolha o jogo, monte a pilha de músicas e chame o time."
               : taleclue
                 ? "Uma pista, várias cartas. Encontre a carta do narrador."
-                : "Uma cor, uma dica. Chame o time ou treine de memória sozinho."
+                : whoami
+                  ? "Todo mundo sabe quem você é, menos você."
+                  : "Uma cor, uma dica. Chame o time ou treine de memória sozinho."
           }
         />
       </RoomHeader>
@@ -102,7 +109,7 @@ export function LobbyPanel({
                 lobby={lobby}
                 isOwner={isOwner}
                 disabled={disabled}
-                online={room.members.filter((member) => member.online).length}
+                online={online}
                 onAction={configure}
               />
               <GameConfigForm
@@ -121,6 +128,22 @@ export function LobbyPanel({
                 isOwner ? (config) => void configure("lobby:configure-taleclue", config) : undefined
               }
             />
+          ) : whoami ? (
+            <>
+              <WhoamiConfigForm
+                config={lobby.whoamiConfig}
+                disabled={disabled}
+                onChange={
+                  isOwner ? (config) => void configure("lobby:configure-whoami", config) : undefined
+                }
+              />
+              <p className="text-sm text-muted-foreground">
+                Melhor em call, sem compartilhar a tela.
+                {online > WHOAMI_MAX_PLAYERS
+                  ? ` Jogam ${WHOAMI_MAX_PLAYERS} pessoas; as outras assistem.`
+                  : ""}
+              </p>
+            </>
           ) : (
             <>
               <HuehintConfigForm
@@ -144,7 +167,9 @@ export function LobbyPanel({
                 ? { type: "hitline", config: lobby.config }
                 : taleclue
                   ? { type: "taleclue", config: lobby.taleclueConfig }
-                  : { type: "huehint", config: lobby.huehintConfig }
+                  : whoami
+                    ? { type: "whoami", config: lobby.whoamiConfig }
+                    : { type: "huehint", config: lobby.huehintConfig }
             }
           />
           {isOwner ? (
@@ -153,7 +178,7 @@ export function LobbyPanel({
                 type="button"
                 loading={starting}
                 disabled={disabled || starting || !enoughPlayers}
-                aria-describedby={!enoughPlayers ? "taleclue-player-minimum" : undefined}
+                aria-describedby={!enoughPlayers ? "player-minimum" : undefined}
                 onClick={async () => {
                   setStarting(true);
                   try {
@@ -166,8 +191,8 @@ export function LobbyPanel({
                 Iniciar partida
               </Button>
               {!enoughPlayers ? (
-                <p id="taleclue-player-minimum" className="text-sm text-muted-foreground">
-                  {gameErrorMessage("not-enough-players", "taleclue")}
+                <p id="player-minimum" className="text-sm text-muted-foreground">
+                  {gameErrorMessage("not-enough-players", lobby.selectedGame)}
                 </p>
               ) : null}
             </div>
