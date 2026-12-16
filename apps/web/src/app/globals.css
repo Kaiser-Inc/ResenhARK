@@ -500,6 +500,19 @@
   grid-area: 1 / 1;
   padding: 24px;
   backface-visibility: hidden;
+  /* --ease-out takes the 280ms flip past 90deg at 37ms: swap the faces while they are edge-on. */
+  transition: visibility 0s 37ms;
+}
+
+/* Firefox only culls a face that has a transform of its own. */
+.game-card-front {
+  transform: rotateY(0deg);
+}
+
+/* WebKit can flatten the flip and paint both faces, so the turned-away one is also hidden. */
+.game-card[aria-pressed="false"] .game-card-back,
+.game-card[aria-pressed="true"] .game-card-front {
+  visibility: hidden;
 }
 
 .game-card-back {

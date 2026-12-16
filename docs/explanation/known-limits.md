@@ -37,7 +37,7 @@ A preview needs internet access from the API server, so offline development need
 
 ## Safari and Range requests
 
-The audio endpoint supports `Range`. The e2e suite runs on Chromium only. Safari's handling of partial content for audio has not been verified here.
+The audio endpoint supports `Range`. The e2e suite runs on Chromium, plus the home card flips on Firefox. Safari's handling of partial content for audio has not been verified here.
 
 ## Network
 
