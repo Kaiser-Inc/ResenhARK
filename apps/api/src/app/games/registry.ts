@@ -11,9 +11,13 @@ import {
   type TaleclueEvent,
   type TaleclueIntent,
   type TaleclueView,
+  type WhoamiEvent,
+  type WhoamiIntent,
+  type WhoamiView,
   hitlineIntentSchema,
   huehintIntentSchema,
   taleclueIntentSchema,
+  whoamiIntentSchema,
 } from "@resenhark/shared";
 import type { ZodType } from "zod";
 import * as hitline from "./hitline/engine.js";
@@ -23,6 +27,8 @@ import { project as projectHuehint } from "./huehint/project.js";
 import type { Ctx, SystemAction } from "./system.js";
 import * as taleclue from "./taleclue/engine.js";
 import { project as projectTaleclue } from "./taleclue/project.js";
+import * as whoami from "./whoami/engine.js";
+import { project as projectWhoami } from "./whoami/project.js";
 
 export type { Ctx, SystemAction };
 
@@ -72,7 +78,20 @@ const taleclueModule: GameModule<
   intentSchema: taleclueIntentSchema,
 };
 
-export const GAMES = { hitline: hitlineModule, huehint: huehintModule, taleclue: taleclueModule };
+const whoamiModule: GameModule<whoami.WhoamiState, WhoamiIntent, WhoamiEvent, WhoamiView> = {
+  apply: whoami.apply,
+  tick: whoami.tick,
+  nextDeadline: whoami.nextDeadline,
+  project: projectWhoami,
+  intentSchema: whoamiIntentSchema,
+};
+
+export const GAMES = {
+  hitline: hitlineModule,
+  huehint: huehintModule,
+  taleclue: taleclueModule,
+  whoami: whoamiModule,
+};
 
 export type ActiveGame =
   | {
@@ -83,7 +102,8 @@ export type ActiveGame =
       startKeys?: string[];
     }
   | { type: "huehint"; state: huehint.HuehintState; playerIds: string[] }
-  | { type: "taleclue"; state: taleclue.TaleclueState; playerIds: string[] };
+  | { type: "taleclue"; state: taleclue.TaleclueState; playerIds: string[] }
+  | { type: "whoami"; state: whoami.WhoamiState; playerIds: string[] };
 
 // ponytail: one cast ties `type` to its module; TS cannot correlate the union by itself.
 const moduleOf = (game: ActiveGame) =>
