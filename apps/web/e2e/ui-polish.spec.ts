@@ -70,7 +70,7 @@ test("three games share aligned actions across every layout, phase and chat stat
     delta: number | null;
     capture: string;
   }[] = [];
-  for (const game of ["Hitline", "Huehint", "Taleclue"]) {
+  for (const game of ["Hitline", "Huehint", "Taleclue", "$sudo whoami"]) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await chooseOption(page, "Jogo da sala", game);
     for (const phase of ["lobby", "running", "game-over"]) {

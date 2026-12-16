@@ -97,6 +97,7 @@ test("CA-F12: the cards flip with Enter and Space and expose only their current 
     ["Hitline", /Toca um trecho de música/],
     ["Huehint", /Quem dá a dica vê uma cor/],
     ["Taleclue", /O narrador escolhe uma carta/],
+    ["$sudo whoami", /Cada pessoa escreve uma pessoa, personagem ou conceito/],
   ] as const) {
     const card = page.getByRole("button", { name: game, exact: true });
     const front = card.locator('[data-face="front"]');
@@ -126,6 +127,25 @@ test("CA-F12: the cards flip with Enter and Space and expose only their current 
     await expect(card).toHaveAttribute("aria-pressed", "true");
   }
   await checkpoint(page, "6-cards-back");
+});
+
+test("the four game cards stand two by two from 1024 px and in one column below", async ({
+  page,
+}) => {
+  await page.goto("/");
+  for (const [width, columns] of [
+    [1440, 2],
+    [1024, 2],
+    [390, 1],
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    const cards = page.locator("[data-game]");
+    await expect(cards).toHaveCount(4);
+    const lefts = await cards.evaluateAll((nodes) =>
+      nodes.map((node) => Math.round(node.getBoundingClientRect().left)),
+    );
+    expect(new Set(lefts).size).toBe(columns);
+  }
 });
 
 test("CA-F12: touch flips without hover", async ({ browser }) => {
