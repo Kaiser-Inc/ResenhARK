@@ -24,7 +24,7 @@ Spotify, Deezer and iTunes are replaced by fakes and recorded JSON fixtures.
 
 ```sh
 make up                                          # Redis must be running
-pnpm --filter web exec playwright install chromium   # first time only
+pnpm --filter web exec playwright install chromium firefox   # first time only
 pnpm --filter web test:e2e
 ```
 
@@ -47,7 +47,7 @@ E2E_API_URL=http://127.0.0.1:3344 E2E_BASE_URL=http://localhost:4011 pnpm --filt
 
 The production build writes to `apps/web/.next`. Do not run the e2e suite from the same checkout as a running `next dev`, or the two overwrite each other. Use a second git worktree instead.
 
-The tests use one worker and one browser (Chromium). The suite plays real games between two browser contexts, and includes accessibility checks with axe, keyboard-only play and motion checks.
+The tests use one worker. The whole suite runs on Chromium, and the home card flips (`CA-F12`) also run on Firefox, because the two engines hide the back of a 3D card differently. To run one browser only, add `--project=chromium` or `--project=firefox`. The suite plays real games between two browser contexts, and includes accessibility checks with axe, keyboard-only play and motion checks.
 
 ### Dedicated Redis database
 
