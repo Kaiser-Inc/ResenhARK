@@ -206,30 +206,27 @@ export function Questions({
           Opcional. Em call, dá para perguntar só de voz.
         </p>
       </div>
-      <div className="grid min-w-0 items-start gap-6 xl:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-4">
+      {/* One column: ask, answer the others, then your own. Two columns: the others beside yours. */}
+      <div className="grid min-w-0 items-start gap-6 xl:grid-cols-2 xl:grid-rows-[auto_1fr]">
+        {canAsk ? (
+          <TextForm
+            label="Pergunte ao time"
+            action="Perguntar"
+            variant="outline"
+            placeholder="Ex.: Eu sou uma pessoa real?"
+            maxLength={QUESTION_MAX_LENGTH}
+            blocked={!connected}
+            onSend={onAsk}
+          />
+        ) : null}
+        <div className="flex min-w-0 flex-col gap-4 xl:col-start-1 xl:row-span-2 xl:row-start-1">
           {list("Esperando sua resposta", pending)}
           {list(me ? "Já respondidas" : "Perguntas do time", others)}
           {pending.length + others.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nenhuma pergunta do time por enquanto.</p>
           ) : null}
         </div>
-        {canAsk || mine.length ? (
-          <div className="order-first flex min-w-0 flex-col gap-4 xl:order-none">
-            {canAsk ? (
-              <TextForm
-                label="Pergunte ao time"
-                action="Perguntar"
-                variant="outline"
-                placeholder="Ex.: Eu sou uma pessoa real?"
-                maxLength={QUESTION_MAX_LENGTH}
-                blocked={!connected}
-                onSend={onAsk}
-              />
-            ) : null}
-            {list("Suas perguntas", mine)}
-          </div>
-        ) : null}
+        {list("Suas perguntas", mine)}
       </div>
     </section>
   );

@@ -135,17 +135,18 @@ test("only the author accepts a guess, from the keyboard", async ({ browser }) =
   await guess(ana, "Edson Arantes");
   await expect(card(ana, "Ana")).toContainText("Edson Arantes");
   await expect(ana.getByRole("button", { name: /Aceitar/ })).toHaveCount(0);
-  const toggle = card(bia, "Ana").getByRole("button", { name: /1 palpite/ });
+  await expect(card(bia, "Ana").getByRole("button", { name: /palpites?/ })).toHaveCount(1);
+  await expect(ana.locator("[data-guess-pause]")).toHaveCount(0);
+  await guess(ana, "Garrincha");
+  const toggle = card(bia, "Ana").getByRole("button", { name: /2 palpites/ });
   await toggle.focus();
   await bia.keyboard.press("Enter");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await bia.keyboard.press("Enter");
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(toggle).toBeFocused();
   await bia.getByRole("button", { name: /Aceitar o palpite “Edson Arantes”/ }).focus();
   await bia.keyboard.press("Enter");
   await expect(card(bia, "Ana").getByText(/Descobriu em/)).toBeVisible();
-  await expect(toggle).toBeFocused();
+  // The button left the page with the solve: the focus waits on the person's card.
+  await expect(card(bia, "Ana")).toBeFocused();
   await expect(guessField(ana)).toHaveCount(0);
 });
 
@@ -257,6 +258,10 @@ for (const theme of ["dark", "light"] as const)
     await ana.keyboard.press("Enter");
     await bia.getByRole("button", { name: "Sim", exact: true }).click();
     await expect(ana.getByRole("region", { name: "Suas perguntas" })).toContainText("Sim: Bia");
+    await ana.setViewportSize({ width: 390, height: 900 });
+    const top = async (region: string) =>
+      (await ana.getByRole("region", { name: region }).boundingBox())?.y ?? 0;
+    expect(await top("Esperando sua resposta")).toBeLessThan(await top("Suas perguntas"));
     await check("guessing");
     await expect(ana.locator("[data-guess-pause]")).toHaveCount(0);
     await guess(ana, "Pelé");

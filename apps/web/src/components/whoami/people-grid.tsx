@@ -29,7 +29,7 @@ function Guesses({
   onAccept?: (guessId: string) => Promise<unknown>;
 }) {
   const [open, setOpen] = useState(false);
-  const toggle = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const id = useId();
   const last = player.guesses.at(-1);
   if (!last) return null;
@@ -40,8 +40,8 @@ function Guesses({
         variant="outline"
         aria-label={`Aceitar o palpite “${guess.text}” de ${name}`}
         onClick={async () => {
-          // The button leaves the page with the solve; the focus waits on the list's own toggle.
-          toggle.current?.focus({ preventScroll: true });
+          // The button leaves the page with the solve; the focus waits on the person's card.
+          root.current?.closest<HTMLElement>("[data-player]")?.focus({ preventScroll: true });
           await onAccept(guess.id);
         }}
       >
@@ -50,53 +50,54 @@ function Guesses({
     ) : null;
   const older = player.guesses.slice(0, -1).reverse();
   return (
-    <div className="flex min-w-0 flex-col gap-1">
+    <div ref={root} className="flex min-w-0 flex-col gap-1">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 text-sm break-words text-muted-foreground">Palpitou “{last.text}”</p>
         {accept(last)}
       </div>
-      <Button
-        ref={toggle}
-        type="button"
-        variant="ghost"
-        className="-ml-3 self-start text-muted-foreground"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen(!open)}
-      >
-        {player.guessCount === 1 ? "1 palpite" : `${player.guessCount} palpites`}
-        <span className="sr-only"> de {name}</span>
-        <ChevronDownIcon
-          aria-hidden="true"
-          strokeWidth={1.75}
-          className={open ? "rotate-180" : undefined}
-        />
-      </Button>
-      <div id={id} hidden={!open}>
-        {older.length ? (
-          <ul aria-label={`Palpites anteriores de ${name}`} className="flex flex-col gap-2">
-            {older.map((guess) => (
-              <li
-                key={guess.id}
-                className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm"
-              >
-                <span className="min-w-0 break-words">
-                  <span className="font-mono text-muted-foreground">{formatClock(guess.atMs)}</span>{" "}
-                  {guess.text}
-                </span>
-                {accept(guess)}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">Nenhum palpite antes desse.</p>
-        )}
-        {player.guessCount > player.guesses.length ? (
-          <p className="pt-2 text-sm text-muted-foreground">
-            Só os {player.guesses.length} últimos aparecem aqui.
-          </p>
-        ) : null}
-      </div>
+      {older.length ? (
+        <>
+          <Button
+            type="button"
+            variant="ghost"
+            className="-ml-3 self-start text-muted-foreground"
+            aria-expanded={open}
+            aria-controls={id}
+            onClick={() => setOpen(!open)}
+          >
+            {player.guessCount} palpites
+            <span className="sr-only"> de {name}</span>
+            <ChevronDownIcon
+              aria-hidden="true"
+              strokeWidth={1.75}
+              className={open ? "rotate-180" : undefined}
+            />
+          </Button>
+          <div id={id} hidden={!open}>
+            <ul aria-label={`Palpites anteriores de ${name}`} className="flex flex-col gap-2">
+              {older.map((guess) => (
+                <li
+                  key={guess.id}
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm"
+                >
+                  <span className="min-w-0 break-words">
+                    <span className="font-mono text-muted-foreground">
+                      {formatClock(guess.atMs)}
+                    </span>{" "}
+                    {guess.text}
+                  </span>
+                  {accept(guess)}
+                </li>
+              ))}
+            </ul>
+            {player.guessCount > player.guesses.length ? (
+              <p className="pt-2 text-sm text-muted-foreground">
+                Só os {player.guesses.length} últimos aparecem aqui.
+              </p>
+            ) : null}
+          </div>
+        </>
+      ) : null}
     </div>
   );
 }
@@ -130,7 +131,8 @@ export function PeopleGrid({
             <li
               key={player.id}
               data-player={name}
-              className="flex min-w-0 gap-3 rounded-md bg-muted p-3"
+              tabIndex={-1}
+              className="flex min-w-0 gap-3 rounded-md bg-muted p-3 outline-hidden"
             >
               {member ? (
                 <MemberAvatar
