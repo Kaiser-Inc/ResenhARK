@@ -336,4 +336,16 @@ test("a full room with the longest names and words fits 390 px", async ({ page }
   });
   expect(overflow).toEqual({ page: 0, cut: [] });
   await shot(page, "whoami-full-390");
+
+  // Moving back up with the keyboard never leaves the focus under the fixed clock and guess field.
+  const accept = page.getByRole("button", { name: /^Aceitar/ });
+  await accept.evaluate((button) => {
+    const bar = document.querySelector('[data-slot="whoami-bar"]') as HTMLElement;
+    button.scrollIntoView({ block: "center" });
+    window.scrollBy(0, button.getBoundingClientRect().top - bar.getBoundingClientRect().top - 8);
+  });
+  await accept.focus();
+  const bar = await page.locator('[data-slot="whoami-bar"]').boundingBox();
+  const focused = await accept.boundingBox();
+  expect(focused?.y).toBeGreaterThanOrEqual((bar?.y ?? 0) + (bar?.height ?? 0));
 });

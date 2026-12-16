@@ -177,6 +177,11 @@
   }
 }
 
+/* Keeps the keyboard focus out from under the sticky clock and guess field. */
+[data-slot="whoami-bar"] ~ section :is(button, input) {
+  scroll-margin-top: 15rem;
+}
+
 @keyframes whoami-type {
   from {
     opacity: 0;

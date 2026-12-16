@@ -143,6 +143,9 @@ test("only the owner can start without who is missing, once there are 2 words", 
   assert.doesNotMatch(render(writing(["bia"])), /Começar sem quem falta/);
   assert.match(render(writing(["bia", "caio"])), /Começar sem quem falta/);
   assert.doesNotMatch(render(writing(["ana", "caio"]), "bia"), /Começar sem quem falta/);
+  assert.match(render(writing(["bia", "caio"])), /Falta Ana\./);
+  const four = [...(writing(["bia", "caio"]).players ?? []), player("zed")];
+  assert.match(render({ ...writing([]), players: four }), /Faltam Ana e Alguém que saiu\./);
 });
 
 test("the last countdown keeps the field open to change the word", () => {

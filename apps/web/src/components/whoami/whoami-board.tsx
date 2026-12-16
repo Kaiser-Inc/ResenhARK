@@ -227,8 +227,9 @@ export function WhoamiBoard({
                     Começar sem quem falta
                   </Button>
                   <Note>
-                    Falta {joinNames(missing.map((player) => memberName(members, player.id)))}. Quem
-                    não escreve fica sem palavra na rodada.
+                    {missing.length > 1 ? "Faltam" : "Falta"}{" "}
+                    {joinNames(missing.map((player) => memberName(members, player.id)))}. Quem não
+                    escreve fica sem palavra na rodada.
                   </Note>
                 </div>
               ) : null}
