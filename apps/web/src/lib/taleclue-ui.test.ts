@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   DEFAULT_HUEHINT_CONFIG,
   DEFAULT_TALECLUE_CONFIG,
+  DEFAULT_WHOAMI_CONFIG,
   type GameEvent,
   type RoomView,
   type TaleclueView,
@@ -48,6 +49,7 @@ const room: RoomView = {
   lobby: {
     selectedGame: "taleclue",
     taleclueConfig: DEFAULT_TALECLUE_CONFIG,
+    whoamiConfig: DEFAULT_WHOAMI_CONFIG,
     huehintConfig: DEFAULT_HUEHINT_CONFIG,
     config: { targetCards: 10, contestSeconds: 10, guessSeconds: 60, maxPlayers: 15 },
     playlist: { source: "default", name: "Baralho da galera", count: 40 },

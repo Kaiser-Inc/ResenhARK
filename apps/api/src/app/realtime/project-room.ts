@@ -74,6 +74,7 @@ export function projectRoom(
     config: { ...lobby.config },
     huehintConfig: { ...lobby.huehintConfig },
     taleclueConfig: { ...lobby.taleclueConfig },
+    whoamiConfig: { ...lobby.whoamiConfig },
     playlist: {
       source: lobby.source === "playlist" ? "playlist" : "default",
       name: source.genres ? "Catálogo de gêneros" : deckOf(lobby).name,

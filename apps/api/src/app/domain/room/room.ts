@@ -4,6 +4,7 @@ import {
   DEFAULT_HITLINE_CONFIG,
   DEFAULT_HUEHINT_CONFIG,
   DEFAULT_TALECLUE_CONFIG,
+  DEFAULT_WHOAMI_CONFIG,
   type Decade,
   type GameType,
   HITLINE_GENRES,
@@ -13,6 +14,7 @@ import {
   type HuehintConfig,
   ROOM_CODE_ALPHABET,
   type TaleclueConfig,
+  type WhoamiConfig,
   normalizeName,
 } from "@resenhark/shared";
 import type { CatalogCard } from "../../games/hitline/catalog.js";
@@ -41,6 +43,7 @@ export type Lobby = {
   config: HitlineConfig;
   huehintConfig: HuehintConfig;
   taleclueConfig: TaleclueConfig;
+  whoamiConfig: WhoamiConfig;
   /** Where Hitline songs come from. `playlist` exactly when `deck` is set. */
   source: HitlineSource;
   /** Genres each member voted for, by member id. */
@@ -96,6 +99,7 @@ export function createRoom(code: string, owner: Member, now: number): Room {
       config: DEFAULT_HITLINE_CONFIG,
       huehintConfig: DEFAULT_HUEHINT_CONFIG,
       taleclueConfig: DEFAULT_TALECLUE_CONFIG,
+      whoamiConfig: DEFAULT_WHOAMI_CONFIG,
       source: "genres",
       genreVotes: {},
       ownerGenres: null,

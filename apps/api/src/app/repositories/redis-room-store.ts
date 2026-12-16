@@ -4,6 +4,7 @@ import {
   DEFAULT_DECADES,
   DEFAULT_HUEHINT_CONFIG,
   DEFAULT_TALECLUE_CONFIG,
+  DEFAULT_WHOAMI_CONFIG,
 } from "@resenhark/shared";
 import type { Redis } from "ioredis";
 import type { Room } from "../domain/room/room.js";
@@ -30,6 +31,8 @@ export class RedisRoomStore implements RoomStore {
     // Rooms saved before Taleclue.
     room.lobby.taleclueConfig ??= { ...DEFAULT_TALECLUE_CONFIG };
     room.lobby.taleclueUsed ??= [];
+    // Rooms saved before whoami.
+    room.lobby.whoamiConfig ??= { ...DEFAULT_WHOAMI_CONFIG };
     // Rooms saved before genre sources: an imported playlist stays, the rest plays genres.
     room.lobby.source ??= room.lobby.deck ? "playlist" : "genres";
     room.lobby.genreVotes ??= {};

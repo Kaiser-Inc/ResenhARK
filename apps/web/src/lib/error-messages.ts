@@ -33,6 +33,10 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   "invalid-card": "Essa carta ou quantidade de cartas não vale agora.",
   "own-card": "Você não pode votar na sua própria carta.",
   "already-acted": "Você já enviou sua ação nesta fase.",
+  "no-word": "Você está sem palavra nesta rodada.",
+  cooldown: "Calma! Espera um instante para enviar de novo.",
+  "not-author": "Só quem escreveu a palavra pode aceitar o palpite.",
+  "word-leak": "Essa dica entrega a palavra. Tenta de outro jeito.",
   timeout: "Sem resposta do servidor. Tenta de novo.",
 };
 

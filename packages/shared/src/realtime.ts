@@ -4,6 +4,7 @@ import type { HitlineConfig, HitlineEvent, HitlineView } from "./hitline.js";
 import type { HuehintConfig, HuehintEvent, HuehintView } from "./huehint.js";
 import type { Avatar } from "./room.js";
 import type { TaleclueConfig, TaleclueEvent, TaleclueView } from "./taleclue.js";
+import type { WhoamiConfig } from "./whoami.js";
 
 export const GAME_TYPES = ["hitline", "huehint", "taleclue"] as const;
 export type GameType = (typeof GAME_TYPES)[number];
@@ -41,6 +42,10 @@ export type ErrorCode =
   | "invalid-card"
   | "own-card"
   | "already-acted"
+  | "no-word"
+  | "cooldown"
+  | "not-author"
+  | "word-leak"
   | "server-error"
   // Client-side only: an emit that got no ack in time.
   | "timeout";
@@ -63,6 +68,7 @@ export type LobbyView = {
   config: HitlineConfig;
   huehintConfig: HuehintConfig;
   taleclueConfig: TaleclueConfig;
+  whoamiConfig: WhoamiConfig;
   /** The deck in use: the genre catalog, the built-in "Baralho da galera" or the owner's imported playlist. */
   playlist: { source: "default" | "playlist"; name: string; count: number };
   /** Songs not yet played in this room; below `count` once rounds were played. */
