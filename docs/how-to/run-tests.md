@@ -84,6 +84,8 @@ The full suite takes 20 to 25 minutes. To check one scenario, pass the file and 
 pnpm --filter web exec playwright test e2e/round-8-lobby-genres.spec.ts -g "decades change" --repeat-each=20
 ```
 
+The `$sudo whoami` scenarios are in `e2e/whoami.spec.ts`.
+
 Lobby chips change on click, before the server answers. A test that reads a count right after a click can read a value from before the server applied it. Wait for something the server sends, such as the change showing up in a second member's browser, before you compare values.
 
 ## Lint and types

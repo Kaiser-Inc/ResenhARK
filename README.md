@@ -12,7 +12,7 @@ Alguém cria uma sala e compartilha um código de 5 letras. Cada pessoa entra s�
 
 O servidor decide tudo, e cada pessoa recebe só o que pode ver. A mão de outro jogador nunca chega ao seu navegador, e a música da vez só chega depois da revelação.
 
-O ResenhARK começou como a sala de jogos da Casual Daily de um time de trabalho, com um jogo só. Hoje tem três jogos e serve para qualquer grupo.
+O ResenhARK começou como a sala de jogos da Casual Daily de um time de trabalho, com um jogo só. Hoje tem quatro jogos e serve para qualquer grupo.
 
 ## Jogos
 
@@ -21,6 +21,8 @@ O ResenhARK começou como a sala de jogos da Casual Daily de um time de trabalho
 **Huehint.** Uma pessoa vê uma cor secreta e dá uma dica em palavras. As outras tentam achar a cor num seletor, e a nota sai da distância entre as cores. Funciona em grupo, em dupla cooperativa ou como treino solo.
 
 **Taleclue.** O narrador dá uma pista para uma das cartas ilustradas da mão dele. Os outros jogam cartas parecidas para confundir, e a mesa vota em qual era a do narrador. São 200 cartas, para 3 a 8 jogadores.
+
+**$sudo whoami.** Cada pessoa escreve quem outra vai ser: uma pessoa, um personagem ou um conceito. Todo mundo vê a sua palavra, menos você. Dá para perguntar em call ou pelas perguntas do próprio jogo, e vence quem descobre em menos tempo. De 2 a 12 jogadores.
 
 ## Recursos
 
@@ -31,6 +33,7 @@ O ResenhARK começou como a sala de jogos da Casual Daily de um time de trabalho
 | Hitline, com catálogo por gênero e época, Baralho da galera e playlist do Spotify | Disponível |
 | Huehint, em grupo, em dupla ou solo | Disponível |
 | Taleclue, com 200 cartas ilustradas | Disponível |
+| $sudo whoami, com perguntas e palpites dentro do jogo | Disponível |
 | SiteSpy | Em breve |
 | Codetalk | Em breve |
 
@@ -79,7 +82,7 @@ A documentação fica em [`docs/`](docs/README.md), em inglês:
 
 - Tutorial: [seu primeiro jogo](docs/tutorial-first-game.md)
 - Como fazer: [conectar o Spotify](docs/how-to/connect-spotify.md), [atualizar o catálogo do Hitline](docs/how-to/update-hitline-catalog.md), [refazer o Baralho da galera](docs/how-to/rebuild-default-deck.md), [fazer o deploy](docs/how-to/deploy.md), [rodar os testes](docs/how-to/run-tests.md), [rodar o CI e proteger a main](docs/how-to/run-ci-and-protect-main.md)
-- Referência: [variáveis de ambiente](docs/reference/environment-variables.md), [eventos em tempo real](docs/reference/realtime-events.md), regras do [Hitline](docs/reference/hitline-rules.md), do [Huehint](docs/reference/huehint-rules.md) e do [Taleclue](docs/reference/taleclue-rules.md)
+- Referência: [variáveis de ambiente](docs/reference/environment-variables.md), [eventos em tempo real](docs/reference/realtime-events.md), regras do [Hitline](docs/reference/hitline-rules.md), do [Huehint](docs/reference/huehint-rules.md), do [Taleclue](docs/reference/taleclue-rules.md) e do [$sudo whoami](docs/reference/whoami-rules.md)
 - Explicação: [arquitetura](docs/explanation/architecture.md), [informação oculta](docs/explanation/hidden-information.md), [limites conhecidos](docs/explanation/known-limits.md)
 
 ## Desenvolvimento

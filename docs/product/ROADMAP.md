@@ -4,7 +4,7 @@ No dates, except for external commitments. `Now` holds one bet.
 
 ## Now
 
-- `$sudo whoami`, the fourth game.
+- `$sudo whoami`, the fourth game. Built, waiting for a play test.
 
 ## Next
 
