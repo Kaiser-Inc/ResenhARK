@@ -1,8 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WhoamiView } from "@resenhark/shared";
+import { COUNTDOWN_MS, type WhoamiState, tick } from "./engine.js";
 import { project } from "./project.js";
-import { drawn, game, openRound, playerIds, wordOf, write } from "./test-helpers.js";
+import {
+  ROUND_MS,
+  act,
+  ctxAt,
+  drawn,
+  game,
+  openRound,
+  playerIds,
+  wordOf,
+  write,
+} from "./test-helpers.js";
 
 const sees = (view: WhoamiView, word: string) => JSON.stringify(view).includes(word);
 
@@ -44,4 +55,100 @@ test("a player who wrote nothing has no word in the round", () => {
   const p3 = project(state, "p1").players.find((p) => p.id === "p3");
   assert.equal(p3?.hasWord, false);
   assert.equal(p3?.word, null);
+});
+
+const find = (view: WhoamiView, id: string) => view.players.find((p) => p.id === id);
+
+test("solving shows the word and its author to who solved", () => {
+  const s = openRound(3);
+  const { word, authorId } = drawn(s, "p1");
+  const { state } = act(s, "p1", { type: "guess", text: word }, COUNTDOWN_MS + 5000);
+  const me = find(project(state, "p1"), "p1");
+  assert.deepEqual([me?.word, me?.authorId, me?.solvedMs], [word, authorId, 5000]);
+  assert.equal(sees(project(state, "p2"), drawn(s, "p2").word), false);
+});
+
+test("the reveal shows everything to everyone", () => {
+  const state = tick(openRound(3), ctxAt(COUNTDOWN_MS + ROUND_MS)).state;
+  for (const viewer of [...playerIds(3), "zed"]) {
+    const view = project(state, viewer);
+    for (const p of view.players) {
+      assert.equal(p.word, drawn(state, p.id).word);
+      assert.equal(p.authorId, drawn(state, p.id).authorId);
+      assert.equal(p.totalMs, ROUND_MS);
+    }
+    assert.equal(view.rounds.length, 1);
+    assert.equal(view.ranking.length, 3);
+  }
+});
+
+test("only the latest 20 guesses of each player go out, with the total", () => {
+  let s = openRound(2);
+  for (let i = 0; i < 25; i++)
+    s = act(s, "p1", { type: "guess", text: `errado ${i}` }, COUNTDOWN_MS + i * 3000).state;
+  const p1 = find(project(s, "p2"), "p1");
+  assert.equal(p1?.guessCount, 25);
+  assert.deepEqual([p1?.guesses.length, p1?.guesses[0]?.text], [20, "errado 5"]);
+  assert.equal(project(s, "p1").cooldownUntil, COUNTDOWN_MS + 24 * 3000 + 3000);
+  assert.equal(project(s, "p2").cooldownUntil, null);
+});
+
+test("a viewer gets all their questions and the latest 5 of each other player", () => {
+  let s = openRound(3);
+  for (let i = 0; i < 8; i++)
+    for (const id of playerIds(3))
+      s = act(s, id, { type: "ask", text: `${id} ${i}` }, COUNTDOWN_MS + i * 2000).state;
+  const asked = (viewer: string, asker: string) =>
+    project(s, viewer)
+      .questions.filter((q) => q.askerId === asker)
+      .map((q) => q.text);
+  assert.equal(asked("p1", "p1").length, 8);
+  assert.deepEqual(asked("p1", "p2"), ["p2 3", "p2 4", "p2 5", "p2 6", "p2 7"]);
+  assert.equal(project(s, "zed").questions.length, 15);
+});
+
+test("answers are grouped by option, tips apart", () => {
+  let s = act(openRound(4), "p1", { type: "ask", text: "?" }, COUNTDOWN_MS).state;
+  const questionId = s.questions[0]?.id as string;
+  for (const [id, answer] of [
+    ["p2", { kind: "quick", value: "yes" }],
+    ["p3", { kind: "quick", value: "yes" }],
+    ["p4", { kind: "tip", text: "quase" }],
+  ] as const)
+    s = act(s, id, { type: "answer", questionId, answer }, COUNTDOWN_MS).state;
+  const q = project(s, "p1").questions[0];
+  assert.deepEqual(q?.quick, { yes: ["p2", "p3"], no: [], kinda: [] });
+  assert.deepEqual(q?.tips, [{ playerId: "p4", text: "quase" }]);
+});
+
+test("a full room with a busy round stays under 100 KB per viewer", (t) => {
+  const ids = playerIds(12);
+  let s: WhoamiState = openRound(12, COUNTDOWN_MS, { minutes: 7, rounds: 3 });
+  for (let i = 0; i < 25; i++)
+    for (const id of ids)
+      s = act(
+        s,
+        id,
+        { type: "guess", text: `${i} `.padEnd(40, "x") },
+        COUNTDOWN_MS + i * 3000,
+      ).state;
+  for (let i = 0; i < 30; i++)
+    for (const id of ids)
+      s = act(
+        s,
+        id,
+        { type: "ask", text: `${i} `.padEnd(120, "x") },
+        COUNTDOWN_MS + i * 3000,
+      ).state;
+  // Answered straight in the state: 3960 applies only to fill it would dominate the suite.
+  for (const q of s.questions)
+    q.answers = ids
+      .filter((id) => id !== q.askerId)
+      .map((playerId, i) => ({
+        playerId,
+        answer: i % 4 ? { kind: "quick", value: "yes" } : { kind: "tip", text: "y".repeat(80) },
+      }));
+  const bytes = Buffer.byteLength(JSON.stringify(project(s, "p1")));
+  t.diagnostic(`payload: ${bytes} bytes`);
+  assert.ok(bytes < 100_000, `${bytes} bytes`);
 });

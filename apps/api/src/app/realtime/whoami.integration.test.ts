@@ -130,6 +130,28 @@ test("no packet ever carries a player's own word before they solve it", async (t
     );
   await start(clients);
   const states = await openRound(app, clients);
+  // Every action that rebroadcasts the round, so each of its packets is checked too.
+  for (const c of clients) {
+    assert.deepEqual(await act(c, { type: "guess", text: "nada a ver" }), ok);
+    assert.deepEqual(await act(c, { type: "ask", text: "É homem?" }), ok);
+  }
+  const { questions } = wh(
+    await stateWhere(clients[0], (s) => wh(s)?.questions.length === 3),
+  ) as WhoamiView;
+  for (const [i, c] of clients.entries()) {
+    const q = questions.find((x) => x.askerId === sessions[(i + 1) % 3].memberId);
+    assert.deepEqual(
+      await act(c, {
+        type: "answer",
+        questionId: q?.id,
+        answer: { kind: "tip", text: "está na TV" },
+      }),
+      ok,
+    );
+  }
+  await Promise.all(
+    clients.map((c) => stateWhere(c, (s) => wh(s)?.questions.every((q) => q.tips.length) === true)),
+  );
   for (const [i, session] of sessions.entries()) {
     // Another client's view says which word is this player's.
     const seen = wh(states[(i + 1) % 3])?.players.find((p) => p.id === session.memberId);
@@ -137,4 +159,56 @@ test("no packet ever carries a player's own word before they solve it", async (t
     assert.ok(packets[i].length > 0);
     for (const packet of packets[i]) assert.equal(packet.includes(seen.word), false);
   }
+});
+
+test("a game runs through the sockets to the podium and back to the lobby", async (t) => {
+  const { app, clients, sessions, owner } = await room(t, 2);
+  await start(clients);
+  await openRound(app, clients);
+  app.clock.set(app.clock.now() + 10_000);
+  // With 2 players each one guesses the other's word.
+  assert.deepEqual(await act(clients[0], { type: "guess", text: word(1) }), ok);
+  app.clock.set(app.clock.now() + 10_000);
+  assert.deepEqual(await act(clients[1], { type: "guess", text: word(0) }), ok);
+  await phase(clients, "reveal");
+  app.clock.set(app.clock.now() + 15_000);
+  await app.hub.runDueTimers();
+  const [over] = await phase(clients, "game-over");
+  assert.deepEqual(wh(over)?.winners, [sessions[0].memberId]);
+  assert.deepEqual(
+    wh(over)?.ranking.map((r) => r.totalMs),
+    [10_000, 20_000],
+  );
+  assert.deepEqual(await emit(owner, "game:reset"), ok);
+  await stateWhere(clients[1], (s) => s.room.game === null);
+});
+
+test("who drops and comes back finds the same round and clock", async (t) => {
+  const { app, clients, sessions } = await room(t, 3);
+  await start(clients);
+  const [before] = await openRound(app, clients);
+  clients[1].close();
+  const offline = (on: boolean) => (s: RoomStatePayload) =>
+    wh(s)?.players.find((p) => p.id === sessions[1].memberId)?.online === on;
+  await stateWhere(clients[0], offline(false));
+  app.clock.set(app.clock.now() + 60_000);
+  const back = await connectClient(app.url, sessions[1].sessionToken);
+  t.after(() => void back.close());
+  const state = await stateWhere(back, offline(true));
+  assert.equal(wh(state)?.phase, "guessing");
+  assert.equal(wh(state)?.deadline, wh(before)?.deadline);
+});
+
+test("leaving mid-round keeps the word in play, and the last one standing ends the game", async (t) => {
+  const { app, clients, sessions } = await room(t, 3);
+  await start(clients);
+  const states = await openRound(app, clients);
+  const mine = wh(states[1])?.players.find((p) => p.id === sessions[0].memberId);
+  const author = sessions.findIndex((s) => s.memberId === mine?.authorId);
+  assert.deepEqual(await emit(clients[author], "room:leave"), ok);
+  assert.deepEqual(await act(clients[0], { type: "guess", text: mine?.word }), ok);
+  const other = 3 - author;
+  assert.deepEqual(await emit(clients[other], "room:leave"), ok);
+  const over = await stateWhere(clients[0], (s) => wh(s)?.phase === "game-over");
+  assert.equal(wh(over)?.endReason, "not-enough-players");
 });
