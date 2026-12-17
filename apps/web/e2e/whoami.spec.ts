@@ -244,6 +244,7 @@ for (const theme of ["dark", "light"] as const)
       await ana.setViewportSize({ width: 1440, height: 900 });
     };
     await chooseOption(ana, "Jogo da sala", "$sudo whoami");
+    await expect(ana.getByRole("listbox")).toHaveCount(0); // still fading out after the choice
     await check("lobby");
     await startGame(ana);
     await write(ana, "Ada Lovelace");

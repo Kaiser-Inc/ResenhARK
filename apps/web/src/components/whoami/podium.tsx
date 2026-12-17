@@ -43,9 +43,7 @@ export function Podium({
             {winnersText(view, members)}
           </h2>
           <p className="text-sm text-muted-foreground">{reasonText(view)}</p>
-          {owner ? null : (
-            <p className="text-sm text-muted-foreground">Aguardando o dono abrir outra rodada.</p>
-          )}
+          {owner ? null : <p className="text-sm text-muted-foreground">Aguardando o dono</p>}
         </div>
         {view.ranking.length ? (
           <ol aria-label="Pódio" className="flex max-w-[720px] flex-col gap-2">

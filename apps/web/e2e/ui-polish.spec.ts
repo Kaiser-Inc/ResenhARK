@@ -53,7 +53,7 @@ async function centerDifference(page: Page) {
   return Math.abs(chat.y + chat.height / 2 - rules.y - rules.height / 2);
 }
 
-test("three games share aligned actions across every layout, phase and chat state", async ({
+test("every game shares aligned actions across every layout, phase and chat state", async ({
   page,
   browser,
 }) => {
