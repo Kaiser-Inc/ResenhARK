@@ -4,7 +4,7 @@ ResenhARK is a monorepo with three packages: `apps/api` (the server), `apps/web`
 
 ## The server is the authority
 
-The web app holds no game logic. It sends intents ("draw", "lock this guess") and renders what the server sends back. The game engines (Hitline, Huehint, Taleclue) run only on the server, and so does the scoring. `packages/shared` carries Zod schemas and types for intents, views and events, not the engine.
+The web app holds no game logic. It sends intents ("draw", "lock this guess") and renders what the server sends back. The game engines (Hitline, Huehint, Taleclue, whoami) run only on the server, and so does the scoring. `packages/shared` carries Zod schemas and types for intents, views and events, not the engine.
 
 Every change follows the same path:
 
@@ -72,6 +72,8 @@ The Huehint engine in `games/huehint/engine.ts` has the same shape. Its `create(
 
 The Taleclue engine in `games/taleclue/engine.ts` also takes its deck as a parameter: `create(config, playerIds, deck, ctx)` receives card ids, and the gateway builds that list from `TALECLUE_CARDS` and the room's card memory (`deck.ts`). `scoring.ts` scores a round and builds the reveal steps as pure functions. See [Taleclue rules](../reference/taleclue-rules.md).
 
+The whoami engine in `games/whoami/engine.ts` takes no deck either: the players write the words. `draw.ts` hands them out and `words.ts` compares guesses and checks tips. The engine does not know who owns the room, so the gateway checks the owner in `game:start-round` and sends the action as the system. See [$sudo whoami rules](../reference/whoami-rules.md) and [why the questions live in the engine](../product/adr/0001-whoami-questions-in-engine.md).
+
 Deadlines are absolute timestamps stored in the state. After each commit, the hub arms one `setTimeout` per room for the next deadline (`roomDeadline`, which also covers the owner handover). When it fires, it runs an empty mutation, so the `tick` runs inside the queue like everything else. A stale timer does nothing, because the tick decides from the state.
 
 ## The Hitline genre catalog
@@ -88,7 +90,7 @@ A script outside the server builds the catalog, and a weekly workflow runs it. S
 
 ## The room and game boundary
 
-The room module (`apps/api/src/app/domain/room`) knows members, ownership, chat and the lobby. It stores a game as `{ type, state, playerIds }` and reads inside the state in one place only: the memory folds (`foldPlayed` compares the cards a Hitline game started with to what is left in its deck, `foldTaleclueUsed` reads the cards Taleclue dealt) that carry what a finished game used into the lobby. Each game module (`games/hitline`, `games/huehint`, `games/taleclue`) knows nothing about members or sockets.
+The room module (`apps/api/src/app/domain/room`) knows members, ownership, chat and the lobby. It stores a game as `{ type, state, playerIds }` and reads inside the state in one place only: the memory folds (`foldPlayed` compares the cards a Hitline game started with to what is left in its deck, `foldTaleclueUsed` reads the cards Taleclue dealt) that carry what a finished game used into the lobby. Each game module (`games/hitline`, `games/huehint`, `games/taleclue`, `games/whoami`) knows nothing about members or sockets.
 
 `games/registry.ts` holds the minimal game contract, extracted once Huehint became the second real game. Each game provides four pure functions with the same shape:
 

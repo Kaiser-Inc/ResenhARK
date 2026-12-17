@@ -6,6 +6,7 @@ import {
   DEFAULT_HITLINE_CONFIG,
   DEFAULT_HUEHINT_CONFIG,
   DEFAULT_TALECLUE_CONFIG,
+  DEFAULT_WHOAMI_CONFIG,
   HITLINE_GENRES,
   decadeOf,
 } from "@resenhark/shared";
@@ -43,6 +44,7 @@ test("projectRoom shows presence and ownership from the viewer's side", () => {
     config: DEFAULT_HITLINE_CONFIG,
     huehintConfig: DEFAULT_HUEHINT_CONFIG,
     taleclueConfig: DEFAULT_TALECLUE_CONFIG,
+    whoamiConfig: DEFAULT_WHOAMI_CONFIG,
     playlist: { source: "default", name: "Baralho da galera", count: DEFAULT_DECK.cards.length },
     remaining: DEFAULT_DECK.cards.length,
     smallPlaylist: false,

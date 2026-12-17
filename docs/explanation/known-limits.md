@@ -39,6 +39,13 @@ A preview needs internet access from the API server, so offline development need
 
 The audio endpoint supports `Range`. The e2e suite runs on Chromium, plus the home card flips on Firefox. Safari's handling of partial content for audio has not been verified here.
 
+## Whoami
+
+- The server compares text, not meaning. A synonym counts as a wrong guess until the author accepts it, and nobody can accept it once the author has left.
+- Only tips are checked for the hidden word. The room chat and the questions are not.
+- Playing while sharing a screen shows everyone's words, including those of the people watching.
+- The clock does not pause when everyone drops.
+
 ## Network
 
 Real-time features use WebSockets (Socket.IO). A network that blocks WebSocket traffic to an outside domain breaks the room. Check this before a session.

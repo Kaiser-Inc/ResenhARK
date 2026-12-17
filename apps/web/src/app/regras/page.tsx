@@ -26,6 +26,9 @@ export default function RulesPage() {
         <section aria-label="Regras do Taleclue">
           <GameRules game="taleclue" headingLevel={2} />
         </section>
+        <section aria-label="Regras do $sudo whoami">
+          <GameRules game="whoami" headingLevel={2} />
+        </section>
       </main>
     </>
   );

@@ -206,6 +206,8 @@ export async function pokeTokens(code: string, tokens: number): Promise<void> {
 export async function peekDraw(
   code: string,
 ): Promise<{ title: string; artists: string[]; year: number }> {
+  // The click that draws returns before the server saves the card.
+  await expect.poll(async () => Boolean((await peekRoom(code)).game.state.draw)).toBe(true);
   const card = (await peekRoom(code)).game.state.draw.card;
   return { title: card.title, artists: card.artists, year: card.year };
 }

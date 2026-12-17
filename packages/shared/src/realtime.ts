@@ -4,8 +4,9 @@ import type { HitlineConfig, HitlineEvent, HitlineView } from "./hitline.js";
 import type { HuehintConfig, HuehintEvent, HuehintView } from "./huehint.js";
 import type { Avatar } from "./room.js";
 import type { TaleclueConfig, TaleclueEvent, TaleclueView } from "./taleclue.js";
+import type { WhoamiConfig, WhoamiEvent, WhoamiView } from "./whoami.js";
 
-export const GAME_TYPES = ["hitline", "huehint", "taleclue"] as const;
+export const GAME_TYPES = ["hitline", "huehint", "taleclue", "whoami"] as const;
 export type GameType = (typeof GAME_TYPES)[number];
 export const selectGameInputSchema = z.object({ game: z.enum(GAME_TYPES) });
 
@@ -41,6 +42,10 @@ export type ErrorCode =
   | "invalid-card"
   | "own-card"
   | "already-acted"
+  | "no-word"
+  | "cooldown"
+  | "not-author"
+  | "word-leak"
   | "server-error"
   // Client-side only: an emit that got no ack in time.
   | "timeout";
@@ -63,6 +68,7 @@ export type LobbyView = {
   config: HitlineConfig;
   huehintConfig: HuehintConfig;
   taleclueConfig: TaleclueConfig;
+  whoamiConfig: WhoamiConfig;
   /** The deck in use: the genre catalog, the built-in "Baralho da galera" or the owner's imported playlist. */
   playlist: { source: "default" | "playlist"; name: string; count: number };
   /** Songs not yet played in this room; below `count` once rounds were played. */
@@ -86,8 +92,9 @@ export type LobbyView = {
 export type GameView =
   | { type: "hitline"; view: HitlineView }
   | { type: "huehint"; view: HuehintView }
-  | { type: "taleclue"; view: TaleclueView };
-export type GameEvent = HitlineEvent | HuehintEvent | TaleclueEvent;
+  | { type: "taleclue"; view: TaleclueView }
+  | { type: "whoami"; view: WhoamiView };
+export type GameEvent = HitlineEvent | HuehintEvent | TaleclueEvent | WhoamiEvent;
 
 export const CHAT_MAX_LENGTH = 500;
 export const CHAT_HISTORY = 200;

@@ -1,6 +1,6 @@
 # Realtime events and HTTP routes
 
-The contracts live in `packages/shared/src` (`realtime.ts`, `hitline.ts`, `huehint.ts`, `taleclue.ts`, `room.ts`). The handlers are in `apps/api/src/app/realtime/socket-gateway.ts` and `apps/api/src/app/http/routes`.
+The contracts live in `packages/shared/src` (`realtime.ts`, `hitline.ts`, `huehint.ts`, `taleclue.ts`, `whoami.ts`, `room.ts`). The handlers are in `apps/api/src/app/realtime/socket-gateway.ts` and `apps/api/src/app/http/routes`.
 
 ## Join flow
 
@@ -25,10 +25,11 @@ A failed intent never changes state. The state comes back through `room:state`, 
 | `chat:send` | `{ text: string }`, 1 to 500 characters after trim | Any member | `invalid-message`, `rate-limited`, `invalid-session`, `server-error` |
 | `room:leave` | none | Any member | `invalid-session` |
 | `room:kick` | `{ targetId: string }` | Owner | `invalid-input`, `not-owner`, `invalid-target` |
-| `lobby:select-game` | `{ game: "hitline" \| "huehint" \| "taleclue" }` | Owner, no game running | `invalid-input`, `not-owner`, `game-running` |
+| `lobby:select-game` | `{ game: "hitline" \| "huehint" \| "taleclue" \| "whoami" }` | Owner, no game running | `invalid-input`, `not-owner`, `game-running` |
 | `lobby:configure` | `HitlineConfig` (below) | Owner, no game running | `invalid-input`, `not-owner`, `game-running` |
 | `lobby:configure-huehint` | `HuehintConfig` (below) | Owner, no game running | `invalid-input`, `not-owner`, `game-running` |
 | `lobby:configure-taleclue` | `TaleclueConfig` (below) | Owner, no game running | `invalid-input`, `not-owner`, `game-running` |
+| `lobby:configure-whoami` | `WhoamiConfig` (below) | Owner, no game running | `invalid-input`, `not-owner`, `game-running` |
 | `lobby:import` | `{ link: string }`, 1 to 500 characters | Owner, no game running | `invalid-input`, `room-not-found`, `not-owner`, `game-running`, `playlist-invalid-link`, `playlist-no-access`, `playlist-empty`, `spotify-disconnected` |
 | `lobby:reset-played` | none | Owner, no game running | `not-owner`, `game-running` |
 | `lobby:use-default-deck` | none | Owner, no game running | `not-owner`, `game-running` |
@@ -37,10 +38,11 @@ A failed intent never changes state. The state comes back through `room:state`, 
 | `lobby:set-genres` | `{ genres: number[] }`, same rules | Owner, no game running | `invalid-input`, `not-owner`, `game-running` |
 | `lobby:follow-votes` | none | Owner, no game running | `not-owner`, `game-running` |
 | `lobby:set-decades` | `{ decades: Decade[] }`, at least one | Owner, no game running | `invalid-input`, `not-owner`, `game-running` |
-| `game:start` | none | Owner, no game running. Starts the selected game | `not-owner`, `game-running`, for Hitline only `playlist-empty`, `playlist-exhausted`, and for Taleclue only `not-enough-players`, `no-deck` |
+| `game:start` | none | Owner, no game running. Starts the selected game | `not-owner`, `game-running`, for Hitline only `playlist-empty`, `playlist-exhausted`, for Taleclue and whoami `not-enough-players`, and for Taleclue only `no-deck` |
+| `game:start-round` | none | Owner, whoami running, phase `writing`. Starts the round without the missing words | `not-owner`, `no-game`, `wrong-phase`, `not-enough-players` (fewer than 2 words) |
 | `game:end` | none | Owner, game running | `not-owner`, `no-game` |
 | `game:reset` | none | Owner, game finished | `not-owner`, `no-game` |
-| `game:action` | `HitlineIntent`, `HuehintIntent` or `TaleclueIntent` (below), validated against the running game | Players | `invalid-input`, `no-game`, and the rule errors below |
+| `game:action` | `HitlineIntent`, `HuehintIntent`, `TaleclueIntent` or `WhoamiIntent` (below), validated against the running game | Players | `invalid-input`, `no-game`, and the rule errors below |
 
 A Hitline room has three song sources: the genre catalog (`genres`, the default for a new room), the built-in "Baralho da galera" (`galera`) and an imported Spotify playlist (`playlist`). `lobby:set-source` switches between the first two, and `lobby:import` sets the third. Changing the source clears the played set and removes a finished game. Picking the source that is already active changes nothing. `lobby:use-default-deck` is the older name for `lobby:set-source` with `galera`, and it still works.
 
@@ -129,6 +131,29 @@ Sent in `game:action`. Card ids are strings from `TALECLUE_CARDS`.
 
 Rule errors: `not-a-player`, `not-your-turn`, `wrong-phase`, `invalid-hint`, `invalid-card`, `own-card`, `already-acted`. The full rules are in [Taleclue rules](taleclue-rules.md).
 
+### `WhoamiConfig`
+
+```ts
+{
+  minutes: 3 | 5 | 7; // per round, default 5
+  rounds: 1 | 2 | 3;  // default 2
+}
+```
+
+### `WhoamiIntent`
+
+Sent in `game:action`. Every text is trimmed and needs at least one visible character.
+
+| `type` | Extra fields | Rule |
+|---|---|---|
+| `write-word` | `word: string`, up to 40 characters | Players, phases `writing` and `countdown`. Replaces the previous word |
+| `guess` | `text: string`, up to 40 characters | Players with an unsolved word, phase `guessing`, at least 3 s after their last wrong guess |
+| `accept-guess` | `guessId: string` | The author of the word, phases `guessing` and `reveal` |
+| `ask` | `text: string`, up to 120 characters | Players with an unsolved word, phase `guessing`, at least 2 s after their last question |
+| `answer` | `questionId: string`, `answer: { kind: "quick", value: "yes" \| "no" \| "kinda" } \| { kind: "tip", text: string }`, tip up to 80 characters | Players except the asker, phase `guessing`, until the asker solves the word. Replaces the player's previous answer |
+
+Rule errors: `not-a-player`, `wrong-phase`, `no-word`, `already-guessed`, `cooldown`, `not-author`, `invalid-target`, `word-leak`. The full rules are in [$sudo whoami rules](whoami-rules.md).
+
 ## Server to client
 
 | Event | Payload | Meaning |
@@ -147,10 +172,11 @@ Rule errors: `not-a-player`, `not-your-turn`, `wrong-phase`, `invalid-hint`, `in
   ownerId: string;
   members: { id; name; avatar; online: boolean; isOwner: boolean;
              role: "player" | "spectator" | "member" }[];
-  lobby: { selectedGame: "hitline" | "huehint" | "taleclue";
+  lobby: { selectedGame: "hitline" | "huehint" | "taleclue" | "whoami";
            config: HitlineConfig;
            huehintConfig: HuehintConfig;
            taleclueConfig: TaleclueConfig;
+           whoamiConfig: WhoamiConfig;
            playlist: { source: "default" | "playlist"; name: string; count: number };
            remaining: number;          // songs the next game can draw (source, decades, not played)
            smallPlaylist: boolean;     // remaining < min(online, maxPlayers) x targetCards x 2
@@ -168,6 +194,7 @@ Rule errors: `not-a-player`, `not-your-turn`, `wrong-phase`, `invalid-hint`, `in
   game: { type: "hitline"; view: HitlineView }
       | { type: "huehint"; view: HuehintView }
       | { type: "taleclue"; view: TaleclueView }
+      | { type: "whoami"; view: WhoamiView }
       | null;
   serverNow: number;    // server clock in ms, for deadline countdowns
 }
@@ -242,6 +269,23 @@ A `HuehintRoundView` is `{ round, giverId, color, hint, outcome, guesses, giverS
 
 A `TaleclueRoundView` is `{ round, narratorId, clue, steps }`. `steps` always holds five entries, in this order: `card-flip` (`cards`: `cardId`, `ownerId`, `narrator`), `votes` (`votes`: `voterId`, `cardId`), `award-correct` (`outcome`: `some`, `all`, `none` or `no-votes`, and `awards`: `playerId`, `points`), `award-decoy` (`awards`) and `board-move` (`moves`: `playerId`, `from`, `to`). The client only animates them.
 
+### `WhoamiView`
+
+Built for one viewer by `games/whoami/project.ts`.
+
+| Field | Content |
+|---|---|
+| `phase` | `writing`, `countdown`, `guessing`, `reveal` or `game-over` |
+| `config`, `round` | The game's `WhoamiConfig` and the 1-based round |
+| `deadline` | When the current phase ends, in ms. `null` while writing and after game over |
+| `players[]` | `id`, `online`, `wrote`, `hasWord`, `word`, `authorId`, `solvedMs`, `guesses` (the 20 latest: `id`, `text`, `atMs`), `guessCount`, `totalMs`. The viewer's own `word` and `authorId` are `null` until they solve it or the reveal |
+| `myWritten` | The word the viewer wrote for the round about to open, else `null` |
+| `cooldownUntil` | Until when the viewer's next guess is refused, or `null` |
+| `questions[]` | All of the viewer's own and the 5 latest of each other player, oldest first: `id`, `askerId`, `text`, `atMs`, `quick` (player ids under `yes`, `no` and `kinda`), `tips` (`playerId`, `text`) |
+| `rounds[]` | Revealed rounds, oldest first: `round`, `results` (`playerId`, `word`, `authorId`, `ms`, with `null` for a missing word or an unsolved one) |
+| `ranking[]` | `playerId`, `position`, `totalMs`, `solved`, lowest total first |
+| `winners[]`, `endReason` | Set at game over. `endReason` is `rounds-done`, `ended` or `not-enough-players` |
+
 ### `GameEvent`
 
 Hitline events:
@@ -287,6 +331,21 @@ Taleclue events. None carries a card or a vote before the reveal, because every 
 | `round-voided` | `round`, `narratorId`, `reason` (`no-clue` or `narrator-left`) |
 | `game-over` | `winners`, `reason` |
 
+Whoami events. None carries a word, a guess or a question, because every member receives the same events:
+
+| `type` | Fields |
+|---|---|
+| `game-started` | none |
+| `word-written` | `playerId` |
+| `countdown-started` | none |
+| `guessing-opened` | `round` (1-based) |
+| `guess-missed` | `playerId` |
+| `word-solved` | `playerId`, `ms` |
+| `question-asked` | `askerId` |
+| `whoami-revealed` | `round` |
+| `writing-opened` | `round` |
+| `game-over` | `winners`, `reason` |
+
 ### `ChatMessage`
 
 ```ts
@@ -305,7 +364,7 @@ System messages announce joins, leaves, kicks, a new owner, the start of a game 
 | `name-taken` | Another member has the same name, ignoring case and accents |
 | `room-full` | The room has 20 members |
 | `not-owner` | The action needs the owner |
-| `invalid-target` | Kick target is yourself or already gone |
+| `invalid-target` | Kick target is yourself or already gone. Whoami: the guess or question does not exist, or the question is yours |
 | `rate-limited` | More than 5 chat messages in 5 s |
 | `invalid-message` | Empty or longer than 500 characters |
 | `invalid-input` | The payload failed validation |
@@ -326,11 +385,15 @@ System messages announce joins, leaves, kicks, a new owner, the start of a game 
 | `already-decided` | You already contested or passed |
 | `not-a-player` | You are a spectator |
 | `invalid-hint` | Huehint: the hint breaks the length, word, digit or `#` rule. Taleclue: the clue is empty or longer than 30 characters |
-| `already-guessed` | Huehint: you already guessed this round |
-| `not-enough-players` | Taleclue: fewer than 3 members online at `game:start` |
+| `already-guessed` | Huehint: you already guessed this round. Whoami: the word is already solved |
+| `not-enough-players` | Taleclue: fewer than 3 members online at `game:start`. Whoami: fewer than 2, or fewer than 2 words at `game:start-round` |
 | `invalid-card` | Taleclue: the card is not in your hand or on the table, or the number of decoys is wrong |
 | `own-card` | Taleclue: you cannot vote for your own card |
 | `already-acted` | Taleclue: you already acted in this phase |
+| `no-word` | Whoami: you have no word to guess in this round |
+| `cooldown` | Whoami: too soon after your last wrong guess (3 s) or question (2 s) |
+| `not-author` | Whoami: only the author of the word can accept a guess |
+| `word-leak` | Whoami: the tip contains the asker's word |
 | `server-error` | Unexpected failure on the server |
 | `timeout` | Client only: no ack arrived in time |
 

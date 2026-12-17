@@ -17,8 +17,10 @@ ResenhARK is a web platform for playing board-style games with friends: someone 
 | Look up a Hitline rule, a song source or how genres and decades work | [Hitline rules](reference/hitline-rules.md) |
 | Look up a Huehint rule or how a color guess is scored | [Huehint rules](reference/huehint-rules.md) |
 | Look up a Taleclue rule or how a round is scored | [Taleclue rules](reference/taleclue-rules.md) |
+| Look up a $sudo whoami rule or how the time ranking works | [$sudo whoami rules](reference/whoami-rules.md) |
 | Understand how the server, Redis, the game engines and the Hitline catalog fit together | [Architecture](explanation/architecture.md) |
 | Understand how hidden cards, colors and votes stay hidden | [Hidden information](explanation/hidden-information.md) |
+| See where the product is and what comes next | [State](product/STATE.md) and [roadmap](product/ROADMAP.md) |
 | Know what the app does not handle yet | [Known limits](explanation/known-limits.md) |
 
 The root [README](../README.md) has the quick start.

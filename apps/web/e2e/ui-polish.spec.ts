@@ -53,7 +53,7 @@ async function centerDifference(page: Page) {
   return Math.abs(chat.y + chat.height / 2 - rules.y - rules.height / 2);
 }
 
-test("three games share aligned actions across every layout, phase and chat state", async ({
+test("every game shares aligned actions across every layout, phase and chat state", async ({
   page,
   browser,
 }) => {
@@ -70,7 +70,7 @@ test("three games share aligned actions across every layout, phase and chat stat
     delta: number | null;
     capture: string;
   }[] = [];
-  for (const game of ["Hitline", "Huehint", "Taleclue"]) {
+  for (const game of ["Hitline", "Huehint", "Taleclue", "$sudo whoami"]) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await chooseOption(page, "Jogo da sala", game);
     for (const phase of ["lobby", "running", "game-over"]) {

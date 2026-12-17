@@ -12,7 +12,7 @@ Someone creates a room and shares a 5-letter code. Everyone joins with just a na
 
 The server decides everything, and each person receives only what they are allowed to see. Another player's hand never reaches your browser, and the current song only arrives after the reveal.
 
-ResenhARK started as the game room of a work team's casual daily, with a single game. It now has three games and works for any group. "Resenha" is Brazilian slang for a laid-back get-together, and the app itself is in Brazilian Portuguese.
+ResenhARK started as the game room of a work team's casual daily, with a single game. It now has four games and works for any group. "Resenha" is Brazilian slang for a laid-back get-together, and the app itself is in Brazilian Portuguese.
 
 ## Games
 
@@ -21,6 +21,8 @@ ResenhARK started as the game room of a work team's casual daily, with a single 
 **Huehint.** One person sees a secret color and gives a hint in words. The others try to find the color on a picker, and the score comes from the distance between the colors. It works in a group, as a cooperative duo or as solo practice.
 
 **Taleclue.** The narrator gives a clue for one of the illustrated cards in their hand. The others play similar cards as decoys, and the table votes on which one was the narrator's. 200 cards, for 3 to 8 players.
+
+**$sudo whoami.** Each person writes who someone else is going to be: a person, a character or a concept. Everyone sees your word except you. Ask on a call or with the questions inside the game, and the fastest to find out wins. 2 to 12 players.
 
 ## Features
 
@@ -31,6 +33,7 @@ ResenhARK started as the game room of a work team's casual daily, with a single 
 | Hitline, with a genre and decade catalog, the Baralho da galera and Spotify playlists | Available |
 | Huehint, in a group, as a duo or solo | Available |
 | Taleclue, with 200 illustrated cards | Available |
+| $sudo whoami, with questions and guesses inside the game | Available |
 | SiteSpy | Coming soon |
 | Codetalk | Coming soon |
 
@@ -79,7 +82,7 @@ Documentation lives in [`docs/`](docs/README.md):
 
 - Tutorial: [your first game](docs/tutorial-first-game.md)
 - How-to guides: [connect Spotify](docs/how-to/connect-spotify.md), [update the Hitline catalog](docs/how-to/update-hitline-catalog.md), [rebuild the Baralho da galera](docs/how-to/rebuild-default-deck.md), [deploy](docs/how-to/deploy.md), [run the tests](docs/how-to/run-tests.md), [run the CI checks and protect main](docs/how-to/run-ci-and-protect-main.md)
-- Reference: [environment variables](docs/reference/environment-variables.md), [realtime events](docs/reference/realtime-events.md), rules for [Hitline](docs/reference/hitline-rules.md), [Huehint](docs/reference/huehint-rules.md) and [Taleclue](docs/reference/taleclue-rules.md)
+- Reference: [environment variables](docs/reference/environment-variables.md), [realtime events](docs/reference/realtime-events.md), rules for [Hitline](docs/reference/hitline-rules.md), [Huehint](docs/reference/huehint-rules.md), [Taleclue](docs/reference/taleclue-rules.md) and [$sudo whoami](docs/reference/whoami-rules.md)
 - Explanation: [architecture](docs/explanation/architecture.md), [hidden information](docs/explanation/hidden-information.md), [known limits](docs/explanation/known-limits.md)
 
 ## Development

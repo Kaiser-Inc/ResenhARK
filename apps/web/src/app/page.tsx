@@ -87,6 +87,7 @@ export default function HomePage() {
           <GameCard game="hitline" />
           <GameCard game="huehint" />
           <GameCard game="taleclue" />
+          <GameCard game="whoami" />
         </section>
       </main>
     </>
