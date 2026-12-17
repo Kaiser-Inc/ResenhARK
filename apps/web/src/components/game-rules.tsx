@@ -1,4 +1,5 @@
 import {
+  GAME_COLOR,
   GAME_RULES,
   type GameType,
   HUEHINT_RANK_RULES,
@@ -29,13 +30,7 @@ export function GameRules({
       <div
         className={cn(
           "flex flex-col gap-1",
-          variant === "full" && "rounded-md p-4 text-foreground",
-          variant === "full" &&
-            (game === "hitline"
-              ? "bg-game-hitline"
-              : game === "huehint"
-                ? "bg-game-huehint"
-                : "bg-game-taleclue"),
+          variant === "full" && ["rounded-md p-4 text-foreground", GAME_COLOR[game]],
         )}
       >
         <Heading className="text-lg leading-7 font-semibold">{rules.name}</Heading>

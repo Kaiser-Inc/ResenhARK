@@ -14,7 +14,17 @@ export default defineConfig({
   timeout: 30_000,
   expect: { timeout: 15_000 },
   workers: 1,
-  use: { baseURL: WEB_URL, browserName: "chromium" },
+  use: { baseURL: WEB_URL },
+  projects: [
+    { name: "chromium", use: { browserName: "chromium" } },
+    // Gecko only runs the card flips: backface culling is where it differs from Chromium.
+    {
+      name: "firefox",
+      use: { browserName: "firefox" },
+      testMatch: "round-3-home.spec.ts",
+      grep: /CA-F12/,
+    },
+  ],
   reporter: "list",
   webServer: [
     {

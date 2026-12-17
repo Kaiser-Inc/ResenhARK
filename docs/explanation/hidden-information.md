@@ -63,6 +63,24 @@ No Taleclue event carries a card or a vote before the reveal. `clue-given` names
 
 Projection tests (`games/taleclue/project.test.ts`) check every phase for the narrator, a player and a spectator, and they check the events. Socket tests (`realtime/taleclue.integration.test.ts`) record every `room:state` payload that each of 5 connected clients receives during a round and check that none shows a foreign card, an owner or a vote before the reveal.
 
+## Whoami: a secret from one person
+
+In `$sudo whoami` the secret is inverted: everyone may see a player's word except that player. `apps/api/src/app/games/whoami/project.ts` follows the same field-by-field rule.
+
+| Data | What the viewer sees |
+|---|---|
+| Words being written | Only your own, in `myWritten`. For the others, `wrote` says whether they have written |
+| Your word, before you solve it | `null`, and so is its author |
+| The others' words | Visible from the start of the round. A spectator sees all of them |
+| Guesses and questions | Everyone's, with the limits in [Realtime events](../reference/realtime-events.md#whoamiview) |
+| Revealed rounds | Words, authors and times, in `rounds` |
+
+No whoami event carries a word, a guess or a question. The server also refuses a tip that contains the asker's word.
+
+What people type elsewhere is outside this protection. Someone can write the word in the room chat, or in a question of their own, and a player who shares their screen on a call shows everyone's words.
+
+Projection tests (`games/whoami/project.test.ts`) check the phases and the events. Socket tests (`realtime/whoami.integration.test.ts`) check what each connected client receives.
+
 ## Audio without a leak
 
 The clip must reach a browser `<audio>` element without revealing the song. The server uses its own endpoint.
@@ -85,6 +103,10 @@ Before downloading a preview, the server checks the URL (`isAllowedAudioUrl` in 
 
 Anything else throws, so a bad provider response cannot make the server call an arbitrary host. The download also refuses redirects (`redirect: "error"`), stops after 10 seconds and caps the size at 2 MB. An empty body counts as a missing preview.
 
+## Hitline genre votes
+
+The room stores each member's genre vote by member id, but the lobby view carries only a count per genre and the viewer's own vote (`myGenres`). Nobody sees who voted for what, and the owner sees the same counts as everyone else.
+
 ## What the client never receives
 
 - The contents or order of the deck.
@@ -93,6 +115,8 @@ Anything else throws, so a bad provider response cannot make the server call an 
 - Other members' session tokens or audio tickets.
 - The turn player's typed guess text before the reveal, for anyone but the turn player.
 - In Taleclue, other players' hands, who played each card on the table and who voted for what, until the reveal.
+- In whoami, your own word and its author until you solve it or the round is revealed, and the words the others are writing before the round opens.
+- Who voted for which Hitline genre.
 - In Huehint, the current color before the reveal (except for the giver, or the solo player while memorizing), the colors of future rounds, and other players' guesses before the reveal.
 
 The chat renders as text, never as HTML.

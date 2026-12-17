@@ -36,6 +36,7 @@ import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/comp
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { WhoamiBoard } from "@/components/whoami/whoami-board";
 import type { ServerClock } from "@/lib/server-clock";
 import { clearSession } from "@/lib/session";
 import { createTaleclueRevealProgress } from "@/lib/taleclue";
@@ -479,7 +480,7 @@ export function RoomShell({ code, sessionToken, onInvalidSession, focusOnMount }
             : null
         }
         focusOnMount={focusOnMount}
-        scrollPage={room?.game?.type === "hitline" || room?.game?.type === "taleclue"}
+        scrollPage={room?.game != null && room.game.type !== "huehint"}
       >
         {room ? (
           room.game?.type === "huehint" ? (
@@ -497,6 +498,14 @@ export function RoomShell({ code, sessionToken, onInvalidSession, focusOnMount }
               urgencyAnnouncements={urgencyAnnouncements.current}
               draft={taleclueDraft}
               onDraftChange={setTaleclueDraft}
+              room={room}
+              events={events}
+              send={send}
+              clock={clock}
+              connected={connected}
+            />
+          ) : room.game?.type === "whoami" ? (
+            <WhoamiBoard
               room={room}
               events={events}
               send={send}

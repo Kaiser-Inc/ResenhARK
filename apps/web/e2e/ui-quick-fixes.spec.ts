@@ -305,7 +305,7 @@ test("lobby dropdowns keep padded hover and consistent triggers/items", async ({
   await createRoomAs(page, "Ana");
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const game of ["Hitline", "Huehint", "Taleclue"]) {
+    for (const game of ["Hitline", "Huehint", "Taleclue", "$sudo whoami"]) {
       await chooseOption(page, "Jogo da sala", game);
       await expect(page.locator('[data-slot="select-content"]:visible')).toHaveCount(0);
       const help = page.getByRole("button", { name: `Como jogar ${game}` });

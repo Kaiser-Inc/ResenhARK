@@ -87,38 +87,65 @@ test("CA-F11: approved hero, actions, steps and cards adapt to desktop and mobil
   );
 });
 
-test("CA-F12: both cards flip with Enter and Space and expose only their current face", async ({
+test("CA-F12: the cards flip with Enter and Space and expose only their current face", async ({
   page,
 }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("/");
-  for (const game of ["Hitline", "Huehint"]) {
+  for (const [game, description] of [
+    ["Hitline", /Toca um trecho de música/],
+    ["Huehint", /Quem dá a dica vê uma cor/],
+    ["Taleclue", /O narrador escolhe uma carta/],
+    ["$sudo whoami", /Cada pessoa escreve uma pessoa, personagem ou conceito/],
+  ] as const) {
     const card = page.getByRole("button", { name: game, exact: true });
+    const front = card.locator('[data-face="front"]');
+    const back = card.locator('[data-face="back"]');
     const rules = card.getByRole("list", { name: `Regras do ${game}` });
     await expect(card).toHaveAttribute("aria-pressed", "false");
     await expect(rules).toHaveCount(0);
+    await expect(front).toHaveCSS("visibility", "visible");
+    await expect(back).toHaveCSS("visibility", "hidden");
     await card.focus();
     await card.press("Enter");
     await expect(card).toHaveCSS("outline-style", "solid");
     await expect(card).toHaveAttribute("aria-pressed", "true");
     await expect(rules).toBeVisible();
-    await expect(card).toHaveAccessibleDescription(
-      game === "Hitline" ? /Toca um trecho de música/ : /Quem dá a dica vê uma cor/,
-    );
-    await expect(card.locator('[data-face="front"]')).toHaveAttribute("aria-hidden", "true");
-    expect(
-      await card
-        .locator('[data-face="back"]')
-        .evaluate((node) => node.scrollHeight <= node.clientHeight),
-    ).toBe(true);
+    await expect(card).toHaveAccessibleDescription(description);
+    await expect(front).toHaveAttribute("aria-hidden", "true");
+    // Firefox and WebKit kept painting the turned-away face, mirrored over the current one.
+    await expect(front).toHaveCSS("visibility", "hidden");
+    await expect(back).toHaveCSS("visibility", "visible");
+    expect(await back.evaluate((node) => node.scrollHeight <= node.clientHeight)).toBe(true);
     await card.press("Space");
     await expect(card).toHaveAttribute("aria-pressed", "false");
     await expect(rules).toHaveCount(0);
+    await expect(front).toHaveCSS("visibility", "visible");
+    await expect(back).toHaveCSS("visibility", "hidden");
     await card.click();
     await expect(card).toHaveAttribute("aria-pressed", "true");
   }
   await checkpoint(page, "6-cards-back");
+});
+
+test("the four game cards stand two by two from 1024 px and in one column below", async ({
+  page,
+}) => {
+  await page.goto("/");
+  for (const [width, columns] of [
+    [1440, 2],
+    [1024, 2],
+    [390, 1],
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    const cards = page.locator("[data-game]");
+    await expect(cards).toHaveCount(4);
+    const lefts = await cards.evaluateAll((nodes) =>
+      nodes.map((node) => Math.round(node.getBoundingClientRect().left)),
+    );
+    expect(new Set(lefts).size).toBe(columns);
+  }
 });
 
 test("CA-F12: touch flips without hover", async ({ browser }) => {

@@ -4,6 +4,7 @@ import {
   type HitlineConfig,
   type HuehintConfig,
   type TaleclueConfig,
+  type WhoamiConfig,
 } from "@resenhark/shared";
 
 export function taleclueFullRules(config: TaleclueConfig = DEFAULT_TALECLUE_CONFIG): string[] {
@@ -91,15 +92,47 @@ export const GAME_RULES = {
     ],
     rules: taleclueFullRules(),
   },
+  whoami: {
+    name: "$sudo whoami",
+    players: "2 a 12 jogadores",
+    summary: "Todo mundo sabe quem você é, menos você.",
+    shortRules: [
+      "Cada pessoa escreve uma pessoa, personagem ou conceito, e o jogo sorteia para outra.",
+      "Você vê a palavra de todos, menos a sua. Pergunte em call ou no jogo e palpite à vontade.",
+      "Vence quem tiver a menor soma de tempos depois de 1 a 3 rodadas.",
+    ],
+    rules: [
+      "No começo de cada rodada, todos escrevem uma pessoa, personagem ou conceito de até 40 caracteres. O jogo sorteia cada palavra para outra pessoa.",
+      "A rodada abre 3 s depois da última palavra. O dono pode começar sem quem falta; quem não escreveu fica sem palavra, e a rodada conta como tempo cheio.",
+      "Todos descobrem ao mesmo tempo, em 3, 5 ou 7 minutos. Você vê a palavra dos outros e ??? na sua.",
+      "Pergunte de voz ou no próprio jogo. O time responde Sim, Não, Mais ou menos ou com uma dica que não pode conter a palavra.",
+      "Palpite quantas vezes quiser. Errar custa uma pausa de 3 s, e o time vê seus palpites.",
+      "Quem escreveu a palavra pode aceitar um palpite que o jogo recusou. Vale o tempo em que ele foi enviado.",
+      "Vence a menor soma de tempos. Sem acertar, a rodada conta inteira. Empate divide a posição, e sem nenhum acerto não há vencedor.",
+      "Em call, não compartilhe a tela do jogo: ela mostra as palavras dos outros.",
+      "O tempo não pausa se alguém cair. Ao voltar, a pessoa continua de onde parou. Quem entra durante a partida assiste.",
+    ],
+  },
 } as const;
 
 export type GameType = keyof typeof GAME_RULES;
 export type RulesSetup =
   | { type: "hitline"; config: HitlineConfig }
   | { type: "huehint"; config: HuehintConfig }
-  | { type: "taleclue"; config: TaleclueConfig };
+  | { type: "taleclue"; config: TaleclueConfig }
+  | { type: "whoami"; config: WhoamiConfig };
+
+/** The game's color on the home card and on the rules. */
+export const GAME_COLOR: Record<GameType, string> = {
+  hitline: "bg-game-hitline",
+  huehint: "bg-game-huehint",
+  taleclue: "bg-game-taleclue",
+  whoami: "bg-game-whoami",
+};
 
 export function currentSettings(setup: RulesSetup): string[] {
+  if (setup.type === "whoami")
+    return [`Tempo por rodada: ${setup.config.minutes} min`, `Rodadas: ${setup.config.rounds}`];
   if (setup.type === "taleclue")
     return [
       `Meta de pontos: ${setup.config.targetPoints}`,

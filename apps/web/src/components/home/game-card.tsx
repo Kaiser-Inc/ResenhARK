@@ -2,7 +2,7 @@
 
 import { GameRules } from "@/components/game-rules";
 import { useReduced } from "@/components/hitline/motion";
-import { GAME_RULES, type GameType } from "@/lib/game-rules";
+import { GAME_COLOR, GAME_RULES, type GameType } from "@/lib/game-rules";
 import { cn } from "@/lib/utils";
 import { motion, useSpring, useTransform } from "motion/react";
 import { type PointerEvent, useId, useState } from "react";
@@ -67,14 +67,7 @@ export function GameCard({ game }: { game: GameType }) {
         </span>
       ) : null}
       <motion.span
-        className={cn(
-          "game-card-tilt grid h-full rounded-lg",
-          game === "hitline"
-            ? "bg-game-hitline"
-            : game === "huehint"
-              ? "bg-game-huehint"
-              : "bg-game-taleclue",
-        )}
+        className={cn("game-card-tilt grid h-full rounded-lg", GAME_COLOR[game])}
         style={{ transform: reducedMotion ? "none" : tilt }}
       >
         <span className="game-card-inner">

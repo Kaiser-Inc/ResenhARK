@@ -48,6 +48,29 @@ export function GameIllustration({ game }: { game: GameType }) {
             </g>
           ))}
         </>
+      ) : game === "whoami" ? (
+        <>
+          <rect
+            x="40"
+            y="24"
+            width="240"
+            height="132"
+            rx="6"
+            fill="currentColor"
+            fillOpacity=".08"
+          />
+          <path d="M40 50h240" opacity=".5" />
+          {[56, 72, 88].map((x) => (
+            <circle key={x} cx={x} cy="37" r="4" />
+          ))}
+          <path d="m60 74 10 8-10 8m18 0h18" />
+          <g strokeWidth="3">
+            {[112, 160, 208].map((x) => (
+              <path key={x} d={`M${x - 10} 100a10 10 0 1 1 14 9q-4 3-4 8m0 11v.5`} />
+            ))}
+          </g>
+          <path d="M240 112h16" strokeWidth="3" />
+        </>
       ) : (
         <g data-story-cards="true">
           <g transform="translate(52 38) rotate(-12 36 54)">

@@ -3,6 +3,8 @@ import {
   SOCKET_EVENTS,
   TALECLUE_CARDS,
   TALECLUE_MIN_PLAYERS,
+  WHOAMI_MAX_PLAYERS,
+  WHOAMI_MIN_PLAYERS,
   decadesInputSchema,
   genresInputSchema,
   hitlineConfigSchema,
@@ -10,6 +12,7 @@ import {
   selectGameInputSchema,
   sourceInputSchema,
   taleclueConfigSchema,
+  whoamiConfigSchema,
 } from "@resenhark/shared";
 import type { Server } from "socket.io";
 import { validateMessage } from "../domain/room/chat.js";
@@ -34,6 +37,7 @@ import { applyGame, isGamePlayer, isRunning, parseIntent } from "../games/regist
 import { SYSTEM_ACTOR } from "../games/system.js";
 import { pickDeck } from "../games/taleclue/deck.js";
 import { create as createTaleclue } from "../games/taleclue/engine.js";
+import { create as createWhoami } from "../games/whoami/engine.js";
 import type { PlaylistSource } from "../gateways/ports/playlist-source.js";
 import type { RoomStore } from "../repositories/room-store.js";
 import { type MutationResult, type RoomHub, socketRoom } from "./room-hub.js";
@@ -184,6 +188,20 @@ export function registerSocketGateway(
       },
       events: started.events,
       system: ["Partida de Taleclue começou"],
+    };
+  };
+
+  /** Whoami needs 2 online and no deck: the players write the words. */
+  const startWhoami = (room: Room): MutationResult => {
+    const folded = foldPlayed(room);
+    const playerIds = seatPlayers(folded, WHOAMI_MAX_PLAYERS);
+    if (playerIds.length < WHOAMI_MIN_PLAYERS) return { ok: false, error: "not-enough-players" };
+    const started = createWhoami(folded.lobby.whoamiConfig, playerIds);
+    return {
+      ok: true,
+      room: { ...folded, game: { type: "whoami", state: started.state, playerIds } },
+      events: started.events,
+      system: ["Partida de $sudo whoami começou"],
     };
   };
 
@@ -369,6 +387,23 @@ export function registerSocketGateway(
     );
 
     socket.on(
+      "lobby:configure-whoami",
+      intent(async (payload) => {
+        const parsed = whoamiConfigSchema.safeParse(payload);
+        if (!parsed.success) return { ack: { ok: false, error: "invalid-input" } };
+        const ack = await hub.mutate(code, (room) => {
+          if (notOwner(room)) return { ok: false, error: "not-owner" };
+          if (running(room)) return { ok: false, error: "game-running" };
+          return {
+            ok: true,
+            room: { ...room, lobby: { ...room.lobby, whoamiConfig: parsed.data } },
+          };
+        });
+        return { ack };
+      }),
+    );
+
+    socket.on(
       "lobby:import",
       intent(async (payload) => {
         const link = (payload as { link?: unknown } | null)?.link;
@@ -527,6 +562,7 @@ export function registerSocketGateway(
           const folded = foldTaleclueUsed(current);
           if (folded.lobby.game === "huehint") return startHuehint(folded);
           if (folded.lobby.game === "taleclue") return startTaleclue(folded);
+          if (folded.lobby.game === "whoami") return startWhoami(folded);
           // A finished game's songs count as played even when the owner skips "Outra rodada".
           const room = foldPlayed(folded);
           const pool = playablePool(room, catalog);
@@ -559,6 +595,23 @@ export function registerSocketGateway(
             events: started.events,
             system: ["Partida de Hitline começou"],
           };
+        });
+        return { ack };
+      }),
+    );
+
+    // Whoami only: the engine does not know who owns the room, so ownership is checked here.
+    socket.on(
+      "game:start-round",
+      intent(async () => {
+        const ack = await hub.mutate(code, (room) => {
+          if (notOwner(room)) return { ok: false, error: "not-owner" };
+          const game = room.game;
+          if (!isRunning(game)) return { ok: false, error: "no-game" };
+          if (game.type !== "whoami") return { ok: false, error: "wrong-phase" };
+          const result = applyGame(game, SYSTEM_ACTOR, { type: "start-round" }, ctx());
+          if (!result.ok) return result;
+          return { ok: true, room: { ...room, game: result.game }, events: result.events };
         });
         return { ack };
       }),

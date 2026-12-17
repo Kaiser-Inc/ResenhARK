@@ -46,8 +46,7 @@ export function GameActions({
   const [resetting, setResetting] = useState(false);
   async function act(event: string) {
     const ack = await send(event);
-    if (!ack.ok)
-      toast.error(gameErrorMessage(ack.error, setup.type === "taleclue" ? "taleclue" : undefined));
+    if (!ack.ok) toast.error(gameErrorMessage(ack.error, setup.type));
   }
   return (
     <>

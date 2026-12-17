@@ -5,6 +5,7 @@ import {
   DEFAULT_HITLINE_CONFIG,
   DEFAULT_HUEHINT_CONFIG,
   DEFAULT_TALECLUE_CONFIG,
+  DEFAULT_WHOAMI_CONFIG,
 } from "@resenhark/shared";
 import { startTestServer } from "../../test/helpers.js";
 
@@ -67,6 +68,32 @@ test("load gives rooms saved before Huehint the default game choice", async () =
   assert.deepEqual(room?.lobby.huehintConfig, DEFAULT_HUEHINT_CONFIG);
   assert.deepEqual(room?.lobby.taleclueConfig, DEFAULT_TALECLUE_CONFIG);
   assert.deepEqual(room?.lobby.taleclueUsed, []);
+  assert.deepEqual(room?.lobby.whoamiConfig, DEFAULT_WHOAMI_CONFIG);
+  await app.close();
+});
+
+test("a room saved before whoami keeps its lobby and gets the default config", async () => {
+  const app = await startTestServer();
+  const lobby = {
+    game: "taleclue",
+    config: { ...DEFAULT_HITLINE_CONFIG, targetCards: 7 },
+    huehintConfig: DEFAULT_HUEHINT_CONFIG,
+    taleclueConfig: { ...DEFAULT_TALECLUE_CONFIG, targetPoints: 20 },
+    source: "galera",
+    genreVotes: { m1: [1] },
+    ownerGenres: [1],
+    decades: [...DEFAULT_DECADES],
+    deck: null,
+    played: ["song"],
+    colors: [],
+    taleclueUsed: ["card"],
+  };
+  await app.store.redis.set(
+    "room:OLDWH",
+    JSON.stringify({ code: "OLDWH", members: [], lobby, game: null }),
+  );
+  const room = await app.store.load("OLDWH");
+  assert.deepEqual(room?.lobby, { ...lobby, whoamiConfig: DEFAULT_WHOAMI_CONFIG });
   await app.close();
 });
 
