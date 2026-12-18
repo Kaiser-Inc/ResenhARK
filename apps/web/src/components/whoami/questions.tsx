@@ -55,7 +55,11 @@ function QuestionItem({
   const [tipOpen, setTipOpen] = useState(false);
   const asker = view.players.find((p) => p.id === question.askerId);
   const mine = question.askerId === you;
-  const canAnswer = !mine && asker?.solvedMs === null && view.players.some((p) => p.id === you);
+  const canAnswer =
+    !mine &&
+    asker?.solvedMs === null &&
+    (!view.focus || question.askerId === view.focus) &&
+    view.players.some((p) => p.id === you);
   const names = (ids: string[]) => joinNames(ids.map((id) => memberName(members, id)));
   const answered = QUICK.filter(({ value }) => question.quick[value].length > 0);
   return (
@@ -160,7 +164,9 @@ export function Questions({
 }) {
   const me = view.players.find((p) => p.id === you);
   const { pending, others, mine } = splitQuestions(view, you);
-  const canAsk = me?.hasWord === true && me.solvedMs === null;
+  // In spotlight only the focus asks.
+  const canAsk =
+    me?.hasWord === true && me.solvedMs === null && (!view.focus || view.focus === you);
   const heading = useRef<HTMLHeadingElement>(null);
   const answering = useRef(false);
   const pendingIds = pending.map((q) => q.id).join();

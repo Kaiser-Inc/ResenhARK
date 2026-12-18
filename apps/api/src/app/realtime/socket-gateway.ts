@@ -601,21 +601,22 @@ export function registerSocketGateway(
     );
 
     // Whoami only: the engine does not know who owns the room, so ownership is checked here.
-    socket.on(
-      "game:start-round",
-      intent(async () => {
-        const ack = await hub.mutate(code, (room) => {
-          if (notOwner(room)) return { ok: false, error: "not-owner" };
-          const game = room.game;
-          if (!isRunning(game)) return { ok: false, error: "no-game" };
-          if (game.type !== "whoami") return { ok: false, error: "wrong-phase" };
-          const result = applyGame(game, SYSTEM_ACTOR, { type: "start-round" }, ctx());
-          if (!result.ok) return result;
-          return { ok: true, room: { ...room, game: result.game }, events: result.events };
-        });
-        return { ack };
-      }),
-    );
+    for (const action of ["start-round", "skip-turn"] as const)
+      socket.on(
+        `game:${action}`,
+        intent(async () => {
+          const ack = await hub.mutate(code, (room) => {
+            if (notOwner(room)) return { ok: false, error: "not-owner" };
+            const game = room.game;
+            if (!isRunning(game)) return { ok: false, error: "no-game" };
+            if (game.type !== "whoami") return { ok: false, error: "wrong-phase" };
+            const result = applyGame(game, SYSTEM_ACTOR, { type: action }, ctx());
+            if (!result.ok) return result;
+            return { ok: true, room: { ...room, game: result.game }, events: result.events };
+          });
+          return { ack };
+        }),
+      );
 
     socket.on(
       "game:end",

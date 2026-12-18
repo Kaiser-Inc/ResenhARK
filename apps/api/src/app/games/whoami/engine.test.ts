@@ -156,7 +156,11 @@ test("a room nobody watches still runs the round out and stops at writing", () =
 });
 
 test("the round after the last one is the podium, with the lowest total on top", () => {
-  const s = solve(openRound(3, START, { minutes: 3, rounds: 1 }), ["p1", "p2"], START + 60_000);
+  const s = solve(
+    openRound(3, START, { mode: "rotation", minutes: 3, rounds: 1 }),
+    ["p1", "p2"],
+    START + 60_000,
+  );
   const revealed = tick(s, ctxAt(START + ROUND_MS)).state;
   const over = tick(revealed, ctxAt(START + ROUND_MS + REVEAL_MS));
   assert.equal(over.state.phase, "game-over");
@@ -184,7 +188,10 @@ test("a player without a word adds the full round", () => {
 });
 
 test("a game nobody solved has no winner", () => {
-  const revealed = tick(openRound(2, START, { minutes: 3, rounds: 1 }), ctxAt(START + ROUND_MS));
+  const revealed = tick(
+    openRound(2, START, { mode: "rotation", minutes: 3, rounds: 1 }),
+    ctxAt(START + ROUND_MS),
+  );
   const over = tick(revealed.state, ctxAt(START + ROUND_MS + REVEAL_MS)).state;
   assert.deepEqual(over.winners, []);
   assert.equal(over.endReason, "rounds-done");

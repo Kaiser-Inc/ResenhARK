@@ -1,10 +1,10 @@
 # Product state
 
-Last updated: 2026-12-16
+Last updated: 2026-12-18
 
 ## Current bet
 
-`$sudo whoami`, the fourth game: each player guesses the person, character or concept someone else wrote for them, and the fastest guess wins. It works on a call and also without one, through questions inside the game. It is built on the branch `feat/round-9-whoami` and waits for a play test. See the [spec](specs/whoami/spec.md).
+`$sudo whoami`, the fourth game: each player guesses the person, character or concept someone else wrote for them, and the fastest guess wins. It works on a call and also without one, through questions inside the game. The first version is merged into `develop` ([pull request 18](https://github.com/Kaiser-Inc/ResenhARK/pull/18)). A second mode, spotlight, puts one player in focus per turn and times them alone; it is built on the branch `feat/whoami-spotlight` and waits for a play test. See the [spec](specs/whoami/spec.md).
 
 Appetite: one development round. If it grows too much, custom sounds and animations go first.
 
@@ -19,7 +19,7 @@ Appetite: one development round. If it grows too much, custom sounds and animati
 
 ## Next concrete step
 
-Play `$sudo whoami` with real people, adjust what comes up and open the pull request to `develop`.
+Play both `$sudo whoami` modes with real people, adjust what comes up and open the spotlight pull request to `develop`.
 
 ## Blockers
 
@@ -27,7 +27,7 @@ None known.
 
 ## In progress outside the bet
 
-- `develop` is ahead of `main` by pull requests 13 to 15 (CI and documentation) and 17 (home cards).
+- `develop` is ahead of `main` by pull requests 13 to 15 (CI and documentation), 17 (home cards) and 18 (`$sudo whoami`).
 
 ## Tracker
 

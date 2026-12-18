@@ -9,10 +9,13 @@ These are the rules as the server implements them in `apps/api/src/app/games/who
 
 | Option | Values | Default |
 |---|---|---|
-| `minutes` | 3, 5 or 7 per round | 5 |
+| `mode` | `rotation` (everyone guesses at once) or `spotlight` (one player at a time) | `rotation` |
+| `minutes` | Rotation: 3, 5 or 7 per round. Spotlight: 2, 3 or 5 per turn | 5 in rotation, 3 in spotlight |
 | `rounds` | 1, 2 or 3 | 2 |
 
-The longest game has 3 rounds of 7 minutes: 21 minutes of guessing, plus the writing, which has no limit, and 18 s per round for the countdown and the reveal. The default game has at most 10 minutes of guessing.
+Changing the mode in the lobby resets `minutes` to that mode's default. A config saved before the modes existed reads as rotation.
+
+The longest rotation game has 3 rounds of 7 minutes: 21 minutes of guessing, plus the writing, which has no limit, and 18 s per round for the countdown and the reveal. The default game has at most 10 minutes of guessing. In spotlight every player gets a turn each round, so the longest game is `minutes × players × rounds`: 180 minutes with 12 players, 5 minutes and 3 rounds. The lobby shows this estimate.
 
 ## A round
 
@@ -24,6 +27,18 @@ A round moves through `writing`, `countdown`, `guessing` and `reveal`. The game 
 4. **Reveal** (`reveal`, 15 s). Words, authors and times become public. The next round, or the podium, opens on its own.
 
 A player who wrote nothing has no word in that round. They see the others' words and answer questions, and the round adds its full time to their total.
+
+## Spotlight mode
+
+Spotlight keeps the writing, the draw and the reveal of a round, and splits the guessing into turns.
+
+1. When the round opens, the server draws the turn order among the players with a word (`turns`) and opens the first turn (`focus`).
+2. **Turn** (`guessing`, `minutes`). Its clock starts at 0. Only the focus asks, guesses and gives up; anyone else gets `not-your-turn`. The others answer the focus's questions only.
+3. The turn ends when the focus solves the word, when time runs out, when the focus gives up (`give-up`), when the owner skips it (`game:skip-turn`) or when the focus leaves. Only a solve records a time; the others count as the full `minutes`.
+4. **Turn reveal** (`turn-reveal`, 5 s). Everyone, the focus included, sees the word of the turn that ended. Then a 3 s `countdown` opens the next turn.
+5. The last turn goes straight to the 15 s round reveal.
+
+The focus's own word stays hidden from them until their turn ends. The author can still accept a refused guess from an earlier turn: it records that player's time and leaves the current turn running.
 
 ## The draw
 
@@ -65,4 +80,5 @@ A round that did not reach the reveal does not count in the ranking.
 - An offline player still counts as missing during the writing. The owner can start without them.
 - A player who leaves during `guessing` loses their place, and their questions go away. The word they wrote stays with whoever is guessing it, and nobody can accept a guess for it any more.
 - A player who leaves before the draw takes their word with them. If that leaves fewer than 2 words during the countdown, the round goes back to writing.
+- In spotlight, a focus who leaves ends their turn at once, with no time, and the next turn counts down. A player who leaves before their turn drops out of the order. Leaving during the countdown between turns never sends the round back to writing.
 - A member who joins during a game is a spectator. Spectators see every word.

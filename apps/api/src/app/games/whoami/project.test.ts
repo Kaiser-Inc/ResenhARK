@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WhoamiView } from "@resenhark/shared";
-import { COUNTDOWN_MS, type WhoamiState, tick } from "./engine.js";
+import { COUNTDOWN_MS, TURN_REVEAL_MS, type WhoamiState, tick } from "./engine.js";
 import { project } from "./project.js";
 import {
   ROUND_MS,
@@ -11,6 +11,7 @@ import {
   game,
   openRound,
   playerIds,
+  spotCfg,
   wordOf,
   write,
 } from "./test-helpers.js";
@@ -123,7 +124,7 @@ test("answers are grouped by option, tips apart", () => {
 
 test("a full room with a busy round stays under 100 KB per viewer", (t) => {
   const ids = playerIds(12);
-  let s: WhoamiState = openRound(12, COUNTDOWN_MS, { minutes: 7, rounds: 3 });
+  let s: WhoamiState = openRound(12, COUNTDOWN_MS, { mode: "rotation", minutes: 7, rounds: 3 });
   for (let i = 0; i < 25; i++)
     for (const id of ids)
       s = act(
@@ -151,4 +152,45 @@ test("a full room with a busy round stays under 100 KB per viewer", (t) => {
   const bytes = Buffer.byteLength(JSON.stringify(project(s, "p1")));
   t.diagnostic(`payload: ${bytes} bytes`);
   assert.ok(bytes < 100_000, `${bytes} bytes`);
+});
+
+const spotOpen = () => openRound(3, COUNTDOWN_MS, spotCfg);
+
+test("CA16: in spotlight a word stays hidden from its player until their turn ends", () => {
+  const s = spotOpen();
+  const [first, second] = s.turns as [string, string];
+  const wordFor = (state: WhoamiState, id: string) => wordOf(drawn(state, id).authorId);
+  assert.equal(sees(project(s, second), wordFor(s, second)), false);
+  assert.equal(sees(project(s, first), wordFor(s, first)), false);
+  const ended = act(s, first, { type: "give-up" }, COUNTDOWN_MS + 1000).state;
+  assert.equal(project(ended, first).players.find((p) => p.id === first)?.word, wordFor(s, first));
+  const counting = tick(ended, ctxAt(COUNTDOWN_MS + 1000 + TURN_REVEAL_MS)).state;
+  assert.equal(sees(project(counting, first), wordFor(s, first)), true);
+  assert.equal(sees(project(counting, second), wordFor(s, second)), false);
+});
+
+test("in spotlight everyone gets all of the focus's questions", () => {
+  let s = spotOpen();
+  const focus = s.focus as string;
+  for (let i = 0; i < 8; i++)
+    s = act(s, focus, { type: "ask", text: `q${i}` }, COUNTDOWN_MS + i * 2000).state;
+  for (const viewer of [...playerIds(3), "zed"])
+    assert.equal(project(s, viewer).questions.length, 8);
+});
+
+test("the view carries the mode, the order and the focus", () => {
+  const s = spotOpen();
+  const view = project(s, "p1");
+  assert.deepEqual(view.config, spotCfg);
+  assert.deepEqual(view.turns, s.turns);
+  assert.equal(view.focus, s.focus);
+});
+
+test("a game saved before the modes existed projects as rotation, with no turns", () => {
+  const { turns: _t, focus: _f, ...old } = openRound(3);
+  const legacy = { ...old, config: { minutes: 3, rounds: 2 } } as unknown as WhoamiState;
+  const view = project(legacy, "p1");
+  assert.equal(view.config.mode, "rotation");
+  assert.deepEqual(view.turns, []);
+  assert.equal(view.focus, null);
 });

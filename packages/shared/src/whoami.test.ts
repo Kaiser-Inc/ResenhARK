@@ -1,19 +1,51 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_WHOAMI_CONFIG, whoamiConfigSchema, whoamiIntentSchema } from "./whoami.js";
+import {
+  DEFAULT_WHOAMI_CONFIG,
+  WHOAMI_DEFAULT_MINUTES,
+  WHOAMI_MINUTES,
+  whoamiConfigSchema,
+  whoamiIntentSchema,
+} from "./whoami.js";
 
-test("the default is 5 minutes and 2 rounds, and passes its own schema", () => {
-  assert.deepEqual(DEFAULT_WHOAMI_CONFIG, { minutes: 5, rounds: 2 });
+test("the default is rotation, 5 minutes and 2 rounds, and passes its own schema", () => {
+  assert.deepEqual(DEFAULT_WHOAMI_CONFIG, { mode: "rotation", minutes: 5, rounds: 2 });
   assert.deepEqual(whoamiConfigSchema.parse(DEFAULT_WHOAMI_CONFIG), DEFAULT_WHOAMI_CONFIG);
 });
 
-test("only 3, 5 or 7 minutes and 1 to 3 rounds are accepted", () => {
+test("rotation takes 3, 5 or 7 minutes and 1 to 3 rounds", () => {
   const ok = (minutes: number, rounds: number) =>
-    whoamiConfigSchema.safeParse({ minutes, rounds }).success;
+    whoamiConfigSchema.safeParse({ mode: "rotation", minutes, rounds }).success;
   for (const minutes of [3, 5, 7]) for (const rounds of [1, 2, 3]) assert.ok(ok(minutes, rounds));
+  assert.equal(ok(2, 2), false);
   assert.equal(ok(4, 2), false);
   assert.equal(ok(5, 0), false);
   assert.equal(ok(5, 4), false);
+});
+
+test("spotlight takes 2, 3 or 5 minutes per turn", () => {
+  const ok = (minutes: number) =>
+    whoamiConfigSchema.safeParse({ mode: "spotlight", minutes, rounds: 1 }).success;
+  for (const minutes of [2, 3, 5]) assert.ok(ok(minutes));
+  assert.equal(ok(7), false);
+});
+
+test("a config saved before the modes existed reads as rotation", () => {
+  assert.deepEqual(whoamiConfigSchema.parse({ minutes: 7, rounds: 1 }), {
+    mode: "rotation",
+    minutes: 7,
+    rounds: 1,
+  });
+});
+
+test("each mode's default minutes is one of its own options", () => {
+  for (const mode of ["rotation", "spotlight"] as const)
+    assert.ok(WHOAMI_MINUTES[mode].includes(WHOAMI_DEFAULT_MINUTES[mode]));
+  assert.equal(WHOAMI_DEFAULT_MINUTES.spotlight, 3);
+});
+
+test("only the focus can give up, so the intent carries nothing", () => {
+  assert.deepEqual(whoamiIntentSchema.safeParse({ type: "give-up" }).data, { type: "give-up" });
 });
 
 const parse = (intent: object) => whoamiIntentSchema.safeParse(intent);

@@ -350,3 +350,52 @@ test("a full room with the longest names and words fits 390 px", async ({ page }
   const focused = await accept.boundingBox();
   expect(focused?.y).toBeGreaterThanOrEqual((bar?.y ?? 0) + (bar?.height ?? 0));
 });
+
+test("spotlight: one turn at a time, ended by a solve and then a give-up or a skip", async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const { ana, bia, code } = await twoMembersInRoom(browser);
+  await chooseOption(ana, "Jogo da sala", "$sudo whoami");
+  await chooseOption(ana, "Modo", "Jogador da rodada");
+  await chooseOption(ana, "Minutos por vez", "2 min");
+  await chooseOption(ana, "Rodadas", "1");
+  await expect(ana.getByText(/Até 4 min de partida/)).toBeVisible();
+  await expect(bia.getByText("Jogador da rodada", { exact: true })).toBeVisible();
+  await ana.getByRole("button", { name: "Iniciar partida" }).click();
+  await write(ana, "Ada Lovelace");
+  await write(bia, "Pelé");
+
+  await expect
+    .poll(async () => (await peekRoom(code)).game.state.focus, { timeout: 10_000 })
+    .toBeTruthy();
+  const state = (await peekRoom(code)).game.state;
+  const anaId = state.players[0].id;
+  const [first, second] = state.turns[0] === anaId ? [ana, bia] : [bia, ana];
+  const [firstName, secondName] = first === ana ? ["Ana", "Bia"] : ["Bia", "Ana"];
+
+  await expect(first.getByText("Sua vez. Pergunte e dê palpites.")).toBeVisible();
+  await expect(second.getByText(`Vez de ${firstName}. Responda às perguntas.`)).toBeVisible();
+  await expect(guessField(second)).toHaveCount(0);
+  await expect(second.getByLabel("Pergunte ao time")).toHaveCount(0);
+  await expectNoAxeViolations(first);
+  await expectNoAxeViolations(second);
+
+  await guess(first, first === ana ? "pele" : "ada lovelace");
+  await expect(second.locator("[data-slot=whoami-bar]")).toContainText(`${firstName} era`);
+  await expect(second.getByText(/Próxima vez em/)).toBeVisible();
+
+  await expect(second.getByText("Sua vez. Pergunte e dê palpites.")).toBeVisible({
+    timeout: 15_000,
+  });
+  if (second === ana) {
+    await ana.getByRole("button", { name: "Desistir" }).click();
+    await ana.getByRole("alertdialog").getByRole("button", { name: "Desistir" }).click();
+  } else {
+    await ana.getByRole("button", { name: "Pular vez" }).click();
+    await ana.getByRole("alertdialog").getByRole("button", { name: "Pular vez" }).click();
+  }
+  await expect(ana.getByRole("list", { name: "Pódio" })).toBeVisible({ timeout: 25_000 });
+  await expect(ana.getByRole("heading", { name: `${firstName} venceu!` })).toBeVisible();
+  await expect(ana.getByRole("heading", { name: `${secondName} venceu!` })).toHaveCount(0);
+});

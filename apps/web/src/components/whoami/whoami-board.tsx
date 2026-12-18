@@ -3,6 +3,7 @@
 import { useSecondsLeft } from "@/components/hitline/countdown";
 import { GameActions, RoomHeader } from "@/components/room/room-header";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { GuessPrompt } from "@/components/whoami/guess-prompt";
 import { PeopleGrid } from "@/components/whoami/people-grid";
 import { Podium, winnersText } from "@/components/whoami/podium";
@@ -12,7 +13,7 @@ import { TypedWord } from "@/components/whoami/typed-word";
 import { WhoamiClock } from "@/components/whoami/whoami-clock";
 import { type Send, gameErrorMessage } from "@/lib/game-errors";
 import type { ServerClock } from "@/lib/server-clock";
-import { formatClock, joinNames, memberName } from "@/lib/whoami";
+import { formatClock, isWriting, joinNames, memberName } from "@/lib/whoami";
 import {
   type GameEvent,
   type MemberView,
@@ -37,9 +38,24 @@ function Announcer({
   useEffect(() => {
     const phrases: string[] = [];
     for (const event of events) {
-      if (event.type === "countdown-started") phrases.push("A rodada começa em 3 segundos");
+      if (event.type === "countdown-started")
+        phrases.push(
+          view.focus === null
+            ? "A rodada começa em 3 segundos"
+            : `${view.focus === you ? "Sua vez" : `A vez de ${memberName(members, view.focus)}`} começa em 3 segundos`,
+        );
+      else if (event.type === "turn-opened")
+        phrases.push(
+          event.playerId === you ? "Sua vez" : `Vez de ${memberName(members, event.playerId)}`,
+        );
+      else if (event.type === "turn-ended" && event.ms === null)
+        phrases.push(
+          `${event.playerId === you ? "Você" : memberName(members, event.playerId)} não descobriu`,
+        );
       else if (event.type === "guessing-opened")
-        phrases.push(`Rodada ${event.round} aberta. Descubra a sua palavra`);
+        phrases.push(
+          `Rodada ${event.round} aberta${view.config.mode === "spotlight" ? "" : ". Descubra a sua palavra"}`,
+        );
       else if (event.type === "word-solved")
         phrases.push(
           `${event.playerId === you ? "Você" : memberName(members, event.playerId)} descobriu em ${formatClock(event.ms)}`,
@@ -85,7 +101,10 @@ export function WhoamiBoard({
   const { you, members } = room;
   const owner = room.ownerId === you;
   const me = view.players.find((player) => player.id === you);
-  const writing = view.phase === "writing" || view.phase === "countdown";
+  const writing = isWriting(view);
+  const focus = view.focus;
+  const focusName = focus ? memberName(members, focus) : "";
+  const focusPlayer = view.players.find((player) => player.id === focus);
   const missing = view.players.filter((player) => !player.wrote);
   const written = view.players.length - missing.length;
 
@@ -139,11 +158,13 @@ export function WhoamiBoard({
                 <WhoamiClock key={view.deadline} deadline={view.deadline} clock={clock} />
               ) : view.phase === "countdown" && view.deadline !== null ? (
                 <StartsIn deadline={view.deadline} clock={clock} />
+              ) : view.phase === "turn-reveal" && view.deadline !== null ? (
+                <NextIn deadline={view.deadline} clock={clock} label="Próxima vez em" />
               ) : view.phase === "reveal" && view.deadline !== null ? (
                 <NextIn
                   deadline={view.deadline}
                   clock={clock}
-                  last={view.round >= view.config.rounds}
+                  label={view.round >= view.config.rounds ? "Resultado em" : "Próxima rodada em"}
                 />
               ) : (
                 <Note>
@@ -151,7 +172,91 @@ export function WhoamiBoard({
                 </Note>
               )}
             </div>
-            {view.phase === "guessing" ? (
+            {focus !== null && view.phase === "countdown" ? (
+              <p className="text-base font-semibold">
+                {focus === you ? "Sua vez" : `Vez de ${focusName}`}
+              </p>
+            ) : focus !== null && view.phase === "turn-reveal" ? (
+              <p className="text-base break-words">
+                {focus === you ? "Você era" : `${focusName} era`}{" "}
+                <span className="font-semibold">
+                  <TypedWord key={focus} word={focusPlayer?.word ?? ""} />
+                </span>
+                .{" "}
+                {focusPlayer?.solvedMs != null ? (
+                  <>
+                    Descobriu em{" "}
+                    <span className="font-mono tabular-nums">
+                      {formatClock(focusPlayer.solvedMs)}
+                    </span>
+                    .
+                  </>
+                ) : (
+                  "Não descobriu."
+                )}
+              </p>
+            ) : focus !== null && view.phase === "guessing" ? (
+              !me ? (
+                <Note>Você está assistindo. Entra na próxima partida.</Note>
+              ) : focus === you ? (
+                <div className="flex min-w-0 flex-col gap-2">
+                  <p className="text-base font-semibold">Sua vez. Pergunte e dê palpites.</p>
+                  <GuessPrompt
+                    key={`${view.round}-${focus}`}
+                    me={me}
+                    cooldownUntil={view.cooldownUntil}
+                    clock={clock}
+                    connected={connected}
+                    onGuess={(text) => intend({ type: "guess", text })}
+                  />
+                  <ConfirmDialog
+                    trigger={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="self-start"
+                        disabled={!connected}
+                      >
+                        Desistir
+                      </Button>
+                    }
+                    title="Desistir da sua vez?"
+                    description="A vez conta o tempo cheio, como se ele tivesse acabado."
+                    confirmLabel="Desistir"
+                    variant="destructive"
+                    confirmDisabled={!connected}
+                    onConfirm={async () => {
+                      await intendOrToast({ type: "give-up" });
+                    }}
+                  />
+                </div>
+              ) : (
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                  <p className="text-base">
+                    Vez de <span className="font-semibold">{focusName}</span>. Responda às
+                    perguntas.
+                  </p>
+                  {owner ? (
+                    <ConfirmDialog
+                      trigger={
+                        <Button type="button" variant="outline" disabled={!connected}>
+                          Pular vez
+                        </Button>
+                      }
+                      title={`Pular a vez de ${focusName}?`}
+                      description="A vez conta o tempo cheio, como se ele tivesse acabado."
+                      confirmLabel="Pular vez"
+                      variant="destructive"
+                      confirmDisabled={!connected}
+                      onConfirm={async () => {
+                        const ack = await send("game:skip-turn");
+                        if (!ack.ok) toast.error(gameErrorMessage(ack.error, "whoami"));
+                      }}
+                    />
+                  ) : null}
+                </div>
+              )
+            ) : view.phase === "guessing" ? (
               !me ? (
                 <Note>Você está assistindo. Entra na próxima partida.</Note>
               ) : me.solvedMs !== null ? (
@@ -282,13 +387,12 @@ export function WhoamiBoard({
 function NextIn({
   deadline,
   clock,
-  last,
-}: { deadline: number; clock: ServerClock; last: boolean }) {
+  label,
+}: { deadline: number; clock: ServerClock; label: string }) {
   const seconds = useSecondsLeft(deadline, clock);
   return (
     <Note>
-      {last ? "Resultado em" : "Próxima rodada em"}{" "}
-      <span className="font-mono tabular-nums">{seconds}</span> s
+      {label} <span className="font-mono tabular-nums">{seconds}</span> s
     </Note>
   );
 }

@@ -6,14 +6,36 @@ export const WORD_MAX_LENGTH = 40;
 export const QUESTION_MAX_LENGTH = 120;
 export const TIP_MAX_LENGTH = 80;
 
-export const whoamiConfigSchema = z.object({
-  minutes: z.union([z.literal(3), z.literal(5), z.literal(7)]),
-  rounds: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-});
-export type WhoamiConfig = z.infer<typeof whoamiConfigSchema>;
-export const DEFAULT_WHOAMI_CONFIG: WhoamiConfig = { minutes: 5, rounds: 2 };
+/** Rotation: everyone guesses at once, minutes per round. Spotlight: one player at a time, minutes per turn. */
+export type WhoamiMode = "rotation" | "spotlight";
+export const WHOAMI_MINUTES = { rotation: [3, 5, 7], spotlight: [2, 3, 5] } as const;
+export const WHOAMI_DEFAULT_MINUTES = { rotation: 5, spotlight: 3 } as const;
 
-export type WhoamiPhase = "writing" | "countdown" | "guessing" | "reveal" | "game-over";
+const roundsSchema = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+export const whoamiConfigSchema = z.union([
+  z.object({
+    // Rooms saved before the modes existed have no mode: they were rotation.
+    mode: z.literal("rotation").default("rotation"),
+    minutes: z.union([z.literal(3), z.literal(5), z.literal(7)]),
+    rounds: roundsSchema,
+  }),
+  z.object({
+    mode: z.literal("spotlight"),
+    minutes: z.union([z.literal(2), z.literal(3), z.literal(5)]),
+    rounds: roundsSchema,
+  }),
+]);
+export type WhoamiConfig = z.infer<typeof whoamiConfigSchema>;
+export const DEFAULT_WHOAMI_CONFIG: WhoamiConfig = { mode: "rotation", minutes: 5, rounds: 2 };
+
+/** `turn-reveal` is spotlight only: the word of the turn that just ended, before the next one. */
+export type WhoamiPhase =
+  | "writing"
+  | "countdown"
+  | "guessing"
+  | "turn-reveal"
+  | "reveal"
+  | "game-over";
 export type WhoamiEndReason = "rounds-done" | "ended" | "not-enough-players";
 export type WhoamiQuick = "yes" | "no" | "kinda";
 export type WhoamiAnswer = { kind: "quick"; value: WhoamiQuick } | { kind: "tip"; text: string };
@@ -77,6 +99,10 @@ export type WhoamiView = {
   cooldownUntil: number | null;
   /** All of the viewer's questions and the latest of everyone else's, oldest first. */
   questions: WhoamiQuestionView[];
+  /** Spotlight: this round's turn order; empty in rotation and while writing the first word. */
+  turns: string[];
+  /** Spotlight: whose turn is open, counting down to it or just ended; null otherwise. */
+  focus: string | null;
   /** Revealed rounds, oldest first. */
   rounds: WhoamiRoundView[];
   /** Players by total time; ties share the position. */
@@ -94,6 +120,9 @@ export type WhoamiEvent =
   | { type: "guess-missed"; playerId: string }
   | { type: "word-solved"; playerId: string; ms: number }
   | { type: "question-asked"; askerId: string }
+  | { type: "turn-opened"; playerId: string }
+  /** `ms` is null when the turn ended without a solve. */
+  | { type: "turn-ended"; playerId: string; ms: number | null }
   | { type: "whoami-revealed"; round: number }
   | { type: "writing-opened"; round: number }
   | { type: "game-over"; winners: string[]; reason: WhoamiEndReason };
@@ -103,7 +132,8 @@ export type WhoamiIntent =
   | { type: "guess"; text: string }
   | { type: "accept-guess"; guessId: string }
   | { type: "ask"; text: string }
-  | { type: "answer"; questionId: string; answer: WhoamiAnswer };
+  | { type: "answer"; questionId: string; answer: WhoamiAnswer }
+  | { type: "give-up" };
 
 /** Trimmed, up to `max` characters, with something visible in it (not only zero-width ones). */
 const visibleText = (max: number) =>
@@ -118,6 +148,7 @@ export const whoamiIntentSchema: z.ZodType<WhoamiIntent> = z.discriminatedUnion(
   z.object({ type: z.literal("guess"), text: visibleText(WORD_MAX_LENGTH) }),
   z.object({ type: z.literal("accept-guess"), guessId: z.string() }),
   z.object({ type: z.literal("ask"), text: visibleText(QUESTION_MAX_LENGTH) }),
+  z.object({ type: z.literal("give-up") }),
   z.object({
     type: z.literal("answer"),
     questionId: z.string(),
