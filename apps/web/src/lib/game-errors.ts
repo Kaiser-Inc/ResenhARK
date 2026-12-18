@@ -7,6 +7,7 @@ const WHOAMI_MESSAGES: Partial<Record<ErrorCode, string>> = {
   "not-enough-players": "Precisa de pelo menos 2 jogadores online para começar.",
   "already-guessed": "Essa palavra já foi descoberta.",
   "invalid-target": "Isso não está mais disponível.",
+  "not-your-turn": "Agora é a vez de outra pessoa. Responda às perguntas dela.",
 };
 
 export function gameErrorMessage(error: ErrorCode, game?: GameType): string {

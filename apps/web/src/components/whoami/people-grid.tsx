@@ -4,18 +4,20 @@ import { MemberAvatar } from "@/components/avatar/member-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { formatClock, memberName } from "@/lib/whoami";
+import { formatClock, isWriting, memberName, turnOf } from "@/lib/whoami";
 import type { MemberView, WhoamiPlayerView, WhoamiView } from "@resenhark/shared";
 import { ChevronDownIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
-function Status({ player, phase }: { player: WhoamiPlayerView; phase: WhoamiView["phase"] }) {
-  if (phase === "writing" || phase === "countdown")
+function Status({ player, view }: { player: WhoamiPlayerView; view: WhoamiView }) {
+  if (isWriting(view))
     return player.wrote ? <Badge variant="success">Escreveu</Badge> : <Badge>Falta escrever</Badge>;
   if (player.solvedMs !== null)
     return <Badge variant="success">Descobriu em {formatClock(player.solvedMs)}</Badge>;
   if (!player.hasWord) return <Badge>Sem palavra</Badge>;
-  return phase === "reveal" ? <Badge>Não descobriu</Badge> : null;
+  const turn = turnOf(view, player.id);
+  if (turn === "now") return <Badge>Na vez</Badge>;
+  return view.phase === "reveal" || turn === "done" ? <Badge>Não descobriu</Badge> : null;
 }
 
 function Guesses({
@@ -113,12 +115,19 @@ export function PeopleGrid({
   you: string;
   onAccept: (guessId: string) => Promise<unknown>;
 }) {
-  const writing = view.phase === "writing" || view.phase === "countdown";
+  const writing = isWriting(view);
   const reveal = view.phase === "reveal";
+  // Spotlight lists the turn order, so the grid is also the queue.
+  const order = (id: string) => {
+    const i = view.turns.indexOf(id);
+    return i < 0 ? view.turns.length : i;
+  };
   const players = [...view.players].sort((a, b) =>
     reveal
       ? (a.solvedMs ?? Number.POSITIVE_INFINITY) - (b.solvedMs ?? Number.POSITIVE_INFINITY) || 0
-      : Number(b.id === you) - Number(a.id === you),
+      : view.turns.length && !writing
+        ? order(a.id) - order(b.id)
+        : Number(b.id === you) - Number(a.id === you),
   );
   return (
     <section aria-label="Pessoas na partida" className="flex min-w-0 flex-col gap-3">
@@ -150,7 +159,7 @@ export function PeopleGrid({
                     {player.id === you ? " (você)" : ""}
                     {player.online ? "" : " · offline"}
                   </p>
-                  <Status player={player} phase={view.phase} />
+                  <Status player={player} view={view} />
                 </div>
                 {!writing && player.hasWord ? (
                   <p

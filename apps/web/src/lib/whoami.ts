@@ -58,11 +58,28 @@ export function splitQuestions(view: WhoamiView, you: string) {
   const solved = new Set(view.players.filter((p) => p.solvedMs !== null).map((p) => p.id));
   const mine = view.questions.filter((q) => q.askerId === you).reverse();
   const rest = view.questions.filter((q) => q.askerId !== you);
+  // In spotlight only the focus's questions can still be answered.
   const isPending = (q: WhoamiQuestionView) =>
-    player && !solved.has(q.askerId) && !answeredBy(q, you);
+    player &&
+    !solved.has(q.askerId) &&
+    (!view.focus || q.askerId === view.focus) &&
+    !answeredBy(q, you);
   return {
     pending: rest.filter(isPending),
     others: rest.filter((q) => !isPending(q)).reverse(),
     mine,
   };
+}
+
+/** Writing the words; in spotlight the countdowns between turns are still the round. */
+export const isWriting = (view: WhoamiView) =>
+  view.phase === "writing" || (view.phase === "countdown" && !view.focus);
+
+/** Where a player stands in the spotlight order; null in rotation or without a turn. */
+export function turnOf(view: WhoamiView, id: string): "done" | "now" | "next" | null {
+  const mine = view.turns.indexOf(id);
+  if (mine < 0) return null;
+  const focus = view.turns.indexOf(view.focus ?? "");
+  if (mine < focus || (mine === focus && view.phase === "turn-reveal")) return "done";
+  return mine === focus ? "now" : "next";
 }

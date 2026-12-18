@@ -14,7 +14,7 @@ import { LobbyPanel } from "../components/lobby/lobby-panel";
 import { WhoamiBoard } from "../components/whoami/whoami-board";
 import { gameErrorMessage } from "./game-errors";
 import { GAME_RULES, currentSettings } from "./game-rules";
-import { maxMinutes, withMode } from "./whoami";
+import { maxMinutes, splitQuestions, withMode } from "./whoami";
 
 type Player = WhoamiView["players"][number];
 const player = (id: string, patch: Partial<Player> = {}): Player => ({
@@ -268,4 +268,81 @@ test("errors and rules speak whoami's language", () => {
     currentSettings({ type: "whoami", config: { mode: "spotlight", minutes: 2, rounds: 1 } }),
     ["Modo: Jogador da rodada", "Tempo por vez: 2 min", "Rodadas: 1"],
   );
+});
+
+const spot: Partial<WhoamiView> = {
+  config: { mode: "spotlight", minutes: 3, rounds: 2 },
+  turns: ["bia", "ana", "caio"],
+  focus: "bia",
+};
+
+test("spotlight: the focus asks, guesses and can give up", () => {
+  const markup = render({ ...spot, focus: "ana", turns: ["ana", "bia", "caio"] });
+  assert.match(markup, /Sua vez/);
+  assert.match(markup, /Palpitar/);
+  assert.match(markup, /Pergunte ao time/);
+  assert.match(markup, /Desistir/);
+  assert.doesNotMatch(markup, /Pular vez/);
+});
+
+test("spotlight: the others only answer, and the owner can skip the turn", () => {
+  const owner = render(spot);
+  assert.match(owner, /Vez de (<[^>]+>)?Bia/);
+  assert.match(owner, /Pular vez/);
+  assert.doesNotMatch(owner, /Palpitar|Pergunte ao time|Desistir/);
+  const guest = render(spot, "caio");
+  assert.match(guest, /Vez de (<[^>]+>)?Bia/);
+  assert.doesNotMatch(guest, /Pular vez|Desistir|Palpitar/);
+});
+
+test("spotlight: the grid follows the turn order and marks whose turn it is", () => {
+  const markup = render(spot);
+  const order = ["Bia", "Ana", "Caio"].map((name) => markup.indexOf(`data-player="${name}"`));
+  assert.deepEqual(
+    [...order].sort((a, b) => a - b),
+    order,
+  );
+  assert.match(markup, /Na vez/);
+});
+
+test("spotlight: between turns everyone sees the word that just ended and the next countdown", () => {
+  const solved = render({
+    ...spot,
+    phase: "turn-reveal",
+    deadline: 6000,
+    players: [
+      player("ana", hidden),
+      player("bia", { word: "Pelé", solvedMs: 83_000 }),
+      player("caio"),
+    ],
+  });
+  assert.match(solved, /Bia era/);
+  assert.match(solved, /Pelé/);
+  assert.match(solved, /Descobriu em 01:23/);
+  assert.match(solved, /Próxima vez em/);
+  const missed = render({ ...spot, phase: "turn-reveal", deadline: 6000 });
+  assert.match(missed, /Não descobriu/);
+});
+
+test("spotlight: only the focus's unanswered questions wait for you", () => {
+  const question = (id: string, askerId: string) => ({
+    id,
+    askerId,
+    text: `pergunta de ${askerId}`,
+    atMs: 0,
+    quick: { yes: [], no: [], kinda: [] },
+    tips: [],
+  });
+  const { pending } = splitQuestions(
+    { ...view, ...spot, questions: [question("q1", "bia"), question("q2", "caio")] },
+    "ana",
+  );
+  assert.deepEqual(
+    pending.map((q) => q.id),
+    ["q1"],
+  );
+});
+
+test("a turn refused to someone else is explained", () => {
+  assert.match(gameErrorMessage("not-your-turn", "whoami"), /vez/);
 });
