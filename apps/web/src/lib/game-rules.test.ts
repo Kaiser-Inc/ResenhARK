@@ -83,3 +83,12 @@ test("rules show the active configuration instead of hardcoded defaults", () => 
     ],
   );
 });
+
+test("whoami rules explain both modes, the spotlight turn and its buttons", () => {
+  const text = GAME_RULES.whoami.rules.join(" ");
+  assert.match(text, /Rotação/);
+  assert.match(text, /Jogador da rodada/);
+  assert.match(text, /2, 3 ou 5 minutos por vez/);
+  assert.match(text, /Desistir/);
+  assert.match(text, /Pular vez/);
+});

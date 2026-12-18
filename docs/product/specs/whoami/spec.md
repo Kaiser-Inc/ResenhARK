@@ -4,7 +4,11 @@ Current behavior of the fourth game. The full rules are in [$sudo whoami rules](
 
 ## Lobby and start
 
-- WHEN the owner picks the game, THE SYSTEM SHALL offer 3, 5 or 7 minutes and 1, 2 or 3 rounds, with 5 and 2 as the defaults.
+- WHEN the owner picks the game, THE SYSTEM SHALL offer two modes, rotation and spotlight, with rotation as the default.
+- WHILE the mode is rotation, THE SYSTEM SHALL offer 3, 5 or 7 minutes per round, with 5 as the default. WHILE the mode is spotlight, THE SYSTEM SHALL offer 2, 3 or 5 minutes per turn, with 3 as the default.
+- THE SYSTEM SHALL offer 1, 2 or 3 rounds, with 2 as the default.
+- WHEN the mode is spotlight, THE SYSTEM SHALL show the longest possible game for the people online.
+- WHEN a saved config has no mode, THE SYSTEM SHALL read it as rotation.
 - IF fewer than 2 people are online, THE SYSTEM SHALL refuse the start.
 - WHEN a game starts with more than 12 people online, THE SYSTEM SHALL seat the 12 who joined first and leave the others as spectators.
 
@@ -36,9 +40,20 @@ Current behavior of the fourth game. The full rules are in [$sudo whoami rules](
 - WHEN a player solves their word, THE SYSTEM SHALL refuse new questions from them and keep accepting the answers they give.
 - THE SYSTEM SHALL send each person all of their own questions and the 5 latest of each other player.
 
+## Spotlight
+
+- WHEN a spotlight round opens, THE SYSTEM SHALL draw a turn order among the players with a word and give the first turn to the first of them.
+- WHILE a turn is open, THE SYSTEM SHALL let only the focus ask, guess and give up, and let the others answer only the focus's questions.
+- WHEN the focus solves the word, THE SYSTEM SHALL record the time measured from the start of their turn.
+- WHEN the focus gives up, the owner skips the turn, the focus leaves or the turn's time ends, THE SYSTEM SHALL end the turn without a time, counting the full turn.
+- WHEN a turn ends and another remains, THE SYSTEM SHALL show the word of that turn to everyone for 5 s and then count down 3 s to the next turn.
+- WHEN the last turn ends, THE SYSTEM SHALL open the round reveal.
+- IF anyone other than the focus asks, guesses or gives up, THE SYSTEM SHALL refuse with `not-your-turn`.
+- IF anyone other than the owner skips a turn, THE SYSTEM SHALL refuse.
+
 ## Secret
 
-- WHILE a player has not solved their word and the round is open, THE SYSTEM SHALL keep the word and its author out of every game state and event sent to them, except for what other people type.
+- WHILE a player has not solved their word and the round is open, THE SYSTEM SHALL keep the word and its author out of every game state and event sent to them, except for what other people type. In spotlight, the word shows once the player's turn ends.
 
 ## End
 

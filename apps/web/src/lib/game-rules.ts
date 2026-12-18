@@ -105,7 +105,8 @@ export const GAME_RULES = {
     rules: [
       "No começo de cada rodada, todos escrevem uma pessoa, personagem ou conceito de até 40 caracteres. O jogo sorteia cada palavra para outra pessoa.",
       "A rodada abre 3 s depois da última palavra. O dono pode começar sem quem falta; quem não escreveu fica sem palavra, e a rodada conta como tempo cheio.",
-      "Todos descobrem ao mesmo tempo, em 3, 5 ou 7 minutos. Você vê a palavra dos outros e ??? na sua.",
+      "Rotação: todos descobrem ao mesmo tempo, em 3, 5 ou 7 minutos, e o grupo combina na call quem pergunta. Você vê a palavra dos outros e ??? na sua.",
+      "Jogador da rodada: uma pessoa por vez pergunta e palpita, com 2, 3 ou 5 minutos por vez, e os outros respondem. O tempo conta só a partir da sua vez. Quem está na vez pode Desistir, e o dono pode Pular vez; os dois contam como tempo cheio.",
       "Pergunte de voz ou no próprio jogo. O time responde Sim, Não, Mais ou menos ou com uma dica que não pode conter a palavra.",
       "Palpite quantas vezes quiser. Errar custa uma pausa de 3 s, e o time vê seus palpites.",
       "Quem escreveu a palavra pode aceitar um palpite que o jogo recusou. Vale o tempo em que ele foi enviado.",

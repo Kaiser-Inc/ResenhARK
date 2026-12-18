@@ -40,6 +40,7 @@ A failed intent never changes state. The state comes back through `room:state`, 
 | `lobby:set-decades` | `{ decades: Decade[] }`, at least one | Owner, no game running | `invalid-input`, `not-owner`, `game-running` |
 | `game:start` | none | Owner, no game running. Starts the selected game | `not-owner`, `game-running`, for Hitline only `playlist-empty`, `playlist-exhausted`, for Taleclue and whoami `not-enough-players`, and for Taleclue only `no-deck` |
 | `game:start-round` | none | Owner, whoami running, phase `writing`. Starts the round without the missing words | `not-owner`, `no-game`, `wrong-phase`, `not-enough-players` (fewer than 2 words) |
+| `game:skip-turn` | none | Owner, whoami running in spotlight, phase `guessing`. Ends the focus's turn with no time | `not-owner`, `no-game`, `wrong-phase` |
 | `game:end` | none | Owner, game running | `not-owner`, `no-game` |
 | `game:reset` | none | Owner, game finished | `not-owner`, `no-game` |
 | `game:action` | `HitlineIntent`, `HuehintIntent`, `TaleclueIntent` or `WhoamiIntent` (below), validated against the running game | Players | `invalid-input`, `no-game`, and the rule errors below |
@@ -135,8 +136,10 @@ Rule errors: `not-a-player`, `not-your-turn`, `wrong-phase`, `invalid-hint`, `in
 
 ```ts
 {
-  minutes: 3 | 5 | 7; // per round, default 5
-  rounds: 1 | 2 | 3;  // default 2
+  mode: "rotation" | "spotlight"; // default "rotation"; a config without it reads as rotation
+  minutes: 3 | 5 | 7;             // rotation: per round, default 5
+                                  // spotlight: 2 | 3 | 5 per turn, default 3
+  rounds: 1 | 2 | 3;              // default 2
 }
 ```
 
@@ -147,12 +150,13 @@ Sent in `game:action`. Every text is trimmed and needs at least one visible char
 | `type` | Extra fields | Rule |
 |---|---|---|
 | `write-word` | `word: string`, up to 40 characters | Players, phases `writing` and `countdown`. Replaces the previous word |
-| `guess` | `text: string`, up to 40 characters | Players with an unsolved word, phase `guessing`, at least 3 s after their last wrong guess |
-| `accept-guess` | `guessId: string` | The author of the word, phases `guessing` and `reveal` |
-| `ask` | `text: string`, up to 120 characters | Players with an unsolved word, phase `guessing`, at least 2 s after their last question |
-| `answer` | `questionId: string`, `answer: { kind: "quick", value: "yes" \| "no" \| "kinda" } \| { kind: "tip", text: string }`, tip up to 80 characters | Players except the asker, phase `guessing`, until the asker solves the word. Replaces the player's previous answer |
+| `guess` | `text: string`, up to 40 characters | Players with an unsolved word, phase `guessing`, at least 3 s after their last wrong guess. In spotlight, only the focus |
+| `accept-guess` | `guessId: string` | The author of the word, phases `guessing`, `turn-reveal` and `reveal`. In spotlight, a guess from an earlier turn only records its time |
+| `ask` | `text: string`, up to 120 characters | Players with an unsolved word, phase `guessing`, at least 2 s after their last question. In spotlight, only the focus |
+| `answer` | `questionId: string`, `answer: { kind: "quick", value: "yes" \| "no" \| "kinda" } \| { kind: "tip", text: string }`, tip up to 80 characters | Players except the asker, phase `guessing`, until the asker solves the word. In spotlight, only the focus's questions. Replaces the player's previous answer |
+| `give-up` | none | Spotlight only: the focus, phase `guessing`. Ends the turn with no time |
 
-Rule errors: `not-a-player`, `wrong-phase`, `no-word`, `already-guessed`, `cooldown`, `not-author`, `invalid-target`, `word-leak`. The full rules are in [$sudo whoami rules](whoami-rules.md).
+Rule errors: `not-a-player`, `not-your-turn`, `wrong-phase`, `no-word`, `already-guessed`, `cooldown`, `not-author`, `invalid-target`, `word-leak`. The full rules are in [$sudo whoami rules](whoami-rules.md).
 
 ## Server to client
 
@@ -275,13 +279,14 @@ Built for one viewer by `games/whoami/project.ts`.
 
 | Field | Content |
 |---|---|
-| `phase` | `writing`, `countdown`, `guessing`, `reveal` or `game-over` |
+| `phase` | `writing`, `countdown`, `guessing`, `turn-reveal` (spotlight: the 5 s after a turn), `reveal` or `game-over` |
 | `config`, `round` | The game's `WhoamiConfig` and the 1-based round |
 | `deadline` | When the current phase ends, in ms. `null` while writing and after game over |
-| `players[]` | `id`, `online`, `wrote`, `hasWord`, `word`, `authorId`, `solvedMs`, `guesses` (the 20 latest: `id`, `text`, `atMs`), `guessCount`, `totalMs`. The viewer's own `word` and `authorId` are `null` until they solve it or the reveal |
+| `players[]` | `id`, `online`, `wrote`, `hasWord`, `word`, `authorId`, `solvedMs`, `guesses` (the 20 latest: `id`, `text`, `atMs`), `guessCount`, `totalMs`. The viewer's own `word` and `authorId` are `null` until they solve it, their spotlight turn ends or the reveal |
 | `myWritten` | The word the viewer wrote for the round about to open, else `null` |
 | `cooldownUntil` | Until when the viewer's next guess is refused, or `null` |
-| `questions[]` | All of the viewer's own and the 5 latest of each other player, oldest first: `id`, `askerId`, `text`, `atMs`, `quick` (player ids under `yes`, `no` and `kinda`), `tips` (`playerId`, `text`) |
+| `turns`, `focus` | Spotlight: the round's turn order and whose turn is open, counting down or just ended. `[]` and `null` in rotation and while writing |
+| `questions[]` | All of the viewer's own, all of the spotlight focus's, and the 5 latest of each other player, oldest first: `id`, `askerId`, `text`, `atMs`, `quick` (player ids under `yes`, `no` and `kinda`), `tips` (`playerId`, `text`) |
 | `rounds[]` | Revealed rounds, oldest first: `round`, `results` (`playerId`, `word`, `authorId`, `ms`, with `null` for a missing word or an unsolved one) |
 | `ranking[]` | `playerId`, `position`, `totalMs`, `solved`, lowest total first |
 | `winners[]`, `endReason` | Set at game over. `endReason` is `rounds-done`, `ended` or `not-enough-players` |
@@ -342,6 +347,8 @@ Whoami events. None carries a word, a guess or a question, because every member 
 | `guess-missed` | `playerId` |
 | `word-solved` | `playerId`, `ms` |
 | `question-asked` | `askerId` |
+| `turn-opened` | `playerId` (spotlight) |
+| `turn-ended` | `playerId`, `ms` (`null` without a solve; spotlight) |
 | `whoami-revealed` | `round` |
 | `writing-opened` | `round` |
 | `game-over` | `winners`, `reason` |
@@ -376,7 +383,7 @@ System messages announce joins, leaves, kicks, a new owner, the start of a game 
 | `no-deck` | Taleclue: the card deck is smaller than the game needs. Never sent for Hitline or Huehint |
 | `game-running` | The action needs no running game |
 | `no-game` | The action needs a game |
-| `not-your-turn` | Only the turn player (Hitline) or the giver (Huehint hint) can do this, or the giver tried to guess |
+| `not-your-turn` | Only the turn player (Hitline) or the giver (Huehint hint) can do this, or the giver tried to guess. Whoami spotlight: only the focus asks, guesses or gives up |
 | `wrong-phase` | The action does not apply in the current phase |
 | `insufficient-tokens` | Not enough tokens |
 | `already-bought` | One purchase per turn |
