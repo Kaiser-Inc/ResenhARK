@@ -11,7 +11,9 @@ import {
   tick,
 } from "./engine.js";
 
-export const cfg: WhoamiConfig = { minutes: 3, rounds: 2 };
+export const cfg: WhoamiConfig = { mode: "rotation", minutes: 3, rounds: 2 };
+export const spotCfg: WhoamiConfig = { mode: "spotlight", minutes: 3, rounds: 2 };
+/** Also one spotlight turn, as both configs use 3 minutes. */
 export const ROUND_MS = 180_000;
 
 // One id sequence for the whole file, so guesses and questions never share an id.
@@ -22,7 +24,7 @@ export const ctxAt = (now: number): Ctx => ({ ...fixedCtx(now), newId: () => `n$
 export const wordOf = (authorId: string) => `secret-of-${authorId}`;
 export const playerIds = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
 
-export const game = (n = 3, config = cfg) => create(config, playerIds(n));
+export const game = (n = 3, config: WhoamiConfig = cfg) => create(config, playerIds(n));
 
 export function act(
   s: WhoamiState,
@@ -48,7 +50,7 @@ export function write(s: WhoamiState, authors: string[], now = 0): WhoamiState {
 }
 
 /** A round open at `at`, with a word for each of the `n` players. */
-export function openRound(n = 3, at = COUNTDOWN_MS, config = cfg): WhoamiState {
+export function openRound(n = 3, at = COUNTDOWN_MS, config: WhoamiConfig = cfg): WhoamiState {
   const written = write(game(n, config).state, playerIds(n), at - COUNTDOWN_MS);
   return tick(written, ctxAt(at)).state;
 }

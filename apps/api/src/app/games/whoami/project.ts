@@ -8,17 +8,32 @@ const QUESTIONS_SENT = 5;
 // Every field is built explicitly: never spread a state object here, or a hidden word leaks.
 export function project(s: WhoamiState, viewerId: string): WhoamiView {
   const totals = ranking(s);
-  const roundOpen = s.phase === "guessing" || s.phase === "reveal";
+  const turns = s.turns ?? [];
+  const focus = s.focus ?? null;
+  // In spotlight the round stays open through the countdowns between turns.
+  const roundOpen =
+    s.phase === "guessing" ||
+    s.phase === "turn-reveal" ||
+    s.phase === "reveal" ||
+    (s.phase === "countdown" && focus !== null);
+  /** Spotlight: the player's turn is over, so their word is no secret anymore. */
+  const turnOver = (id: string) =>
+    turns.includes(id) &&
+    (turns.indexOf(id) < turns.indexOf(focus ?? "") || (id === focus && s.phase === "turn-reveal"));
+  const config: WhoamiView["config"] =
+    s.config.mode === "spotlight"
+      ? { mode: "spotlight", minutes: s.config.minutes, rounds: s.config.rounds }
+      : { mode: "rotation", minutes: s.config.minutes, rounds: s.config.rounds };
   return {
     phase: s.phase,
-    config: { minutes: s.config.minutes, rounds: s.config.rounds },
+    config,
     round: s.round,
     deadline: s.deadline,
     players: s.players.map((p) => {
       const drawn = roundOpen ? s.draw.find((d) => d.playerId === p.id) : undefined;
-      // Nobody gets their own word, nor who wrote it, before solving it or the reveal.
+      // Nobody gets their own word, nor who wrote it, before solving it, their turn ending or the reveal.
       const visible =
-        p.id !== viewerId || s.phase === "reveal" || s.solved[p.id] !== undefined
+        p.id !== viewerId || s.phase === "reveal" || s.solved[p.id] !== undefined || turnOver(p.id)
           ? drawn
           : undefined;
       const guesses = s.guesses.filter((g) => g.playerId === p.id);
@@ -40,6 +55,8 @@ export function project(s: WhoamiState, viewerId: string): WhoamiView {
     myWritten: s.words[viewerId] ?? null,
     cooldownUntil: s.guessPause[viewerId] ?? null,
     questions: sentQuestions(s, viewerId).map(questionView),
+    turns: [...turns],
+    focus,
     rounds: structuredClone(s.results),
     ranking: totals,
     winners: [...s.winners],
@@ -47,13 +64,16 @@ export function project(s: WhoamiState, viewerId: string): WhoamiView {
   };
 }
 
-/** All of the viewer's own and the latest of each other player, in the order they were asked. */
+/**
+ * All of the viewer's own and, in spotlight, all of the focus's, since everyone answers them;
+ * the latest of each other player, in the order they were asked.
+ */
 function sentQuestions(s: WhoamiState, viewerId: string): Question[] {
   const latest = new Set(
     s.players.flatMap(({ id }) =>
       s.questions
         .filter((q) => q.askerId === id)
-        .slice(id === viewerId ? 0 : -QUESTIONS_SENT)
+        .slice(id === viewerId || id === s.focus ? 0 : -QUESTIONS_SENT)
         .map((q) => q.id),
     ),
   );

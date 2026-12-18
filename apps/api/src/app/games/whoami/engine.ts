@@ -10,12 +10,15 @@ import {
   type WhoamiRoundView,
   type WhoamiView,
 } from "@resenhark/shared";
+import { shuffle } from "../../core/shuffle.js";
 import { type Ctx, SYSTEM_ACTOR, type SystemAction } from "../system.js";
 import { type Assignment, drawWords } from "./draw.js";
 import { leaksWord, matchesWord } from "./words.js";
 
 export const COUNTDOWN_MS = 3_000;
 export const REVEAL_MS = 15_000;
+/** Spotlight: how long the word of a finished turn shows before the next countdown. */
+export const TURN_REVEAL_MS = 5_000;
 export const MISS_PAUSE_MS = 3_000;
 /** Only stops scripted floods: questions have no limit per round. */
 export const ASK_PAUSE_MS = 2_000;
@@ -49,6 +52,10 @@ export type WhoamiState = {
   /** Until when each player's next guess is refused. */
   guessPause: Record<string, number>;
   askPause: Record<string, number>;
+  /** Spotlight: the open round's turn order, drawn when it opens; empty otherwise. */
+  turns: string[];
+  /** Spotlight: whose turn is open, counting down or just ended; null otherwise. */
+  focus: string | null;
   /** Revealed rounds; an interrupted round never gets here. */
   results: WhoamiRoundView[];
   /** Null while writing (no limit) and once the game is over. */
@@ -56,11 +63,16 @@ export type WhoamiState = {
   winners: string[];
   endReason: WhoamiEndReason | null;
 };
-/** `start-round` is the owner's: the gateway checks who asked and sends it as the system. */
-export type WhoamiAction = WhoamiIntent | SystemAction | { type: "start-round" };
+/** `start-round` and `skip-turn` are the owner's: the gateway checks who asked and sends them as the system. */
+export type WhoamiAction =
+  | WhoamiIntent
+  | SystemAction
+  | { type: "start-round" }
+  | { type: "skip-turn" };
 export type RuleError =
   | "not-a-player"
   | "wrong-phase"
+  | "not-your-turn"
   | "not-enough-players"
   | "no-word"
   | "already-guessed"
@@ -72,7 +84,17 @@ export type EngineResult =
   | { ok: true; state: WhoamiState; events: WhoamiEvent[] }
   | { ok: false; error: RuleError };
 
+/** A round in rotation, a turn in spotlight: what an unsolved word costs either way. */
 export const roundMs = (s: WhoamiState) => s.config.minutes * 60_000;
+const spotlight = (s: WhoamiState) => s.config.mode === "spotlight";
+
+/** A copy to change, filling what a game saved before the modes existed lacks. */
+function draft(state: WhoamiState): WhoamiState {
+  const s = structuredClone(state);
+  s.turns ??= [];
+  s.focus ??= null;
+  return s;
+}
 
 export function create(
   config: WhoamiConfig,
@@ -92,6 +114,8 @@ export function create(
       questions: [],
       guessPause: {},
       askPause: {},
+      turns: [],
+      focus: null,
       results: [],
       deadline: null,
       winners: [],
@@ -113,10 +137,45 @@ function openRound(s: WhoamiState, ctx: Ctx, events: WhoamiEvent[]): void {
     word: s.words[d.authorId] as string,
   }));
   s.words = {};
+  events.push({ type: "guessing-opened", round: s.round });
+  if (spotlight(s)) {
+    s.turns = shuffle(
+      s.draw.map((d) => d.playerId),
+      ctx.rng,
+    );
+    s.focus = s.turns[0] ?? null;
+  }
+  openClock(s, ctx, events);
+}
+
+/** Starts the round's clock, or in spotlight the focus's turn. */
+function openClock(s: WhoamiState, ctx: Ctx, events: WhoamiEvent[]): void {
   s.phase = "guessing";
   s.startedAt = ctx.now;
   s.deadline = ctx.now + roundMs(s);
-  events.push({ type: "guessing-opened", round: s.round });
+  if (s.focus) events.push({ type: "turn-opened", playerId: s.focus });
+}
+
+const nextInTurn = (s: WhoamiState) => s.turns[s.turns.indexOf(s.focus ?? "") + 1] ?? null;
+
+/** Ends the focus's turn; the last one of the round goes straight to the round's reveal. */
+function endTurn(s: WhoamiState, ms: number | null, ctx: Ctx, events: WhoamiEvent[]): void {
+  events.push({ type: "turn-ended", playerId: s.focus as string, ms });
+  if (nextInTurn(s) === null) {
+    reveal(s, ctx, events);
+    return;
+  }
+  s.phase = "turn-reveal";
+  s.deadline = ctx.now + TURN_REVEAL_MS;
+}
+
+function countDownTo(s: WhoamiState, next: string | null, ctx: Ctx, events: WhoamiEvent[]): void {
+  if (next === null) {
+    reveal(s, ctx, events);
+    return;
+  }
+  s.focus = next;
+  startCountdown(s, ctx, events);
 }
 
 function reveal(s: WhoamiState, ctx: Ctx, events: WhoamiEvent[]): void {
@@ -156,6 +215,8 @@ function afterReveal(s: WhoamiState, events: WhoamiEvent[]): void {
   s.questions = [];
   s.guessPause = {};
   s.askPause = {};
+  s.turns = [];
+  s.focus = null;
   events.push({ type: "writing-opened", round: s.round });
 }
 
@@ -198,7 +259,9 @@ function solve(
   if (s.phase === "reveal") {
     const result = s.results.at(-1)?.results.find((r) => r.playerId === playerId);
     if (result) result.ms = ms;
-  } else revealIfAllSolved(s, ctx, events);
+  } else if (!spotlight(s)) revealIfAllSolved(s, ctx, events);
+  // A guess accepted after its turn only records the time.
+  else if (s.phase === "guessing" && playerId === s.focus) endTurn(s, ms, ctx, events);
 }
 
 /**
@@ -206,16 +269,29 @@ function solve(
  * yet: then it is dropped, and the countdown goes back to writing with fewer than 2 words.
  */
 function removePlayer(s: WhoamiState, id: string, ctx: Ctx, events: WhoamiEvent[]): void {
+  const wasFocus = s.focus === id;
+  const next = wasFocus ? nextInTurn(s) : null;
   s.players = s.players.filter((p) => p.id !== id);
+  s.turns = s.turns.filter((t) => t !== id);
   delete s.words[id];
   if (s.players.length < WHOAMI_MIN_PLAYERS) {
     finish(s, "not-enough-players", events);
     return;
   }
-  if (s.phase === "guessing" || s.phase === "reveal") {
+  // In spotlight the round stays open through the countdowns between turns.
+  const roundOpen =
+    s.phase === "guessing" ||
+    s.phase === "turn-reveal" ||
+    s.phase === "reveal" ||
+    (s.phase === "countdown" && s.focus !== null);
+  if (roundOpen) {
     s.draw = s.draw.filter((d) => d.playerId !== id);
     s.questions = s.questions.filter((q) => q.askerId !== id);
-    revealIfAllSolved(s, ctx, events);
+    if (!spotlight(s)) revealIfAllSolved(s, ctx, events);
+    else if (wasFocus && s.phase !== "reveal") {
+      if (s.phase === "guessing") events.push({ type: "turn-ended", playerId: id, ms: null });
+      countDownTo(s, next, ctx, events);
+    }
   } else if (s.phase === "countdown") {
     if (Object.keys(s.words).length < WHOAMI_MIN_PLAYERS) {
       s.phase = "writing";
@@ -229,6 +305,7 @@ const everyoneWrote = (s: WhoamiState) => s.players.every((p) => s.words[p.id] !
 /** Why this player cannot act on their own word right now, or null when they can. */
 function ownWordError(s: WhoamiState, id: string): RuleError | null {
   if (s.phase !== "guessing") return "wrong-phase";
+  if (spotlight(s) && s.focus !== id) return "not-your-turn";
   if (!s.draw.some((d) => d.playerId === id)) return "no-word";
   return s.solved[id] === undefined ? null : "already-guessed";
 }
@@ -240,7 +317,7 @@ export function apply(
   action: WhoamiAction,
   ctx: Ctx,
 ): EngineResult {
-  const s = structuredClone(state);
+  const s = draft(state);
   const events: WhoamiEvent[] = [];
   const system = actorId === SYSTEM_ACTOR;
   const fail = (error: RuleError): EngineResult => ({ ok: false, error });
@@ -278,8 +355,20 @@ export function apply(
       events.push({ type: "guess-missed", playerId: actorId });
       break;
     }
+    case "give-up": {
+      if (!spotlight(s)) return fail("wrong-phase");
+      const error = ownWordError(s, actorId);
+      if (error) return fail(error);
+      endTurn(s, null, ctx, events);
+      break;
+    }
+    case "skip-turn":
+      if (!system || !spotlight(s) || s.phase !== "guessing") return fail("wrong-phase");
+      endTurn(s, null, ctx, events);
+      break;
     case "accept-guess": {
-      if (s.phase !== "guessing" && s.phase !== "reveal") return fail("wrong-phase");
+      if (s.phase !== "guessing" && s.phase !== "turn-reveal" && s.phase !== "reveal")
+        return fail("wrong-phase");
       const guess = s.guesses.find((g) => g.id === action.guessId);
       const drawn = s.draw.find((d) => d.playerId === guess?.playerId);
       if (!guess || !drawn) return fail("invalid-target");
@@ -308,6 +397,7 @@ export function apply(
       const question = s.questions.find((q) => q.id === action.questionId);
       const drawn = s.draw.find((d) => d.playerId === question?.askerId);
       if (!question || !drawn || question.askerId === actorId) return fail("invalid-target");
+      if (spotlight(s) && question.askerId !== s.focus) return fail("invalid-target");
       if (s.solved[question.askerId] !== undefined) return fail("already-guessed");
       if (action.answer.kind === "tip" && leaksWord(action.answer.text, drawn.word)) {
         return fail("word-leak");
@@ -334,11 +424,16 @@ export function apply(
 
 /** The clock never pauses; each step sets its deadline from now, so one step per tick is enough. */
 export function tick(state: WhoamiState, ctx: Ctx): { state: WhoamiState; events: WhoamiEvent[] } {
-  const s = structuredClone(state);
+  const s = draft(state);
   const events: WhoamiEvent[] = [];
   if (s.deadline === null || ctx.now < s.deadline) return { state: s, events };
-  if (s.phase === "countdown") openRound(s, ctx, events);
-  else if (s.phase === "guessing") reveal(s, ctx, events);
+  if (s.phase === "countdown") {
+    if (s.focus) openClock(s, ctx, events);
+    else openRound(s, ctx, events);
+  } else if (s.phase === "guessing") {
+    if (spotlight(s)) endTurn(s, null, ctx, events);
+    else reveal(s, ctx, events);
+  } else if (s.phase === "turn-reveal") countDownTo(s, nextInTurn(s), ctx, events);
   else afterReveal(s, events);
   return { state: s, events };
 }

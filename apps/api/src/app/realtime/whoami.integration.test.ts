@@ -212,3 +212,26 @@ test("leaving mid-round keeps the word in play, and the last one standing ends t
   const over = await stateWhere(clients[0], (s) => wh(s)?.phase === "game-over");
   assert.equal(wh(over)?.endReason, "not-enough-players");
 });
+
+test("spotlight: only the owner skips a turn, and only while one is open", async (t) => {
+  const { app, clients } = await room(t, 3);
+  assert.deepEqual(
+    await emit(clients[0], "lobby:configure-whoami", { mode: "spotlight", minutes: 7, rounds: 1 }),
+    { ok: false, error: "invalid-input" },
+  );
+  assert.deepEqual(await emit(clients[0], "game:skip-turn"), { ok: false, error: "no-game" });
+  await start(clients, { mode: "spotlight", minutes: 2, rounds: 1 } as never);
+  const states = await openRound(app, clients);
+  const view = wh(states[0]) as WhoamiView;
+  assert.equal(view.config.mode, "spotlight");
+  assert.equal(view.focus, view.turns[0]);
+  assert.deepEqual(await emit(clients[1], "game:skip-turn"), { ok: false, error: "not-owner" });
+  // The engine's own action cannot be smuggled in through a player's intent.
+  assert.deepEqual(await act(clients[1], { type: "skip-turn" }), {
+    ok: false,
+    error: "invalid-input",
+  });
+  assert.deepEqual(await emit(clients[0], "game:skip-turn"), ok);
+  await phase(clients, "turn-reveal");
+  assert.deepEqual(await emit(clients[0], "game:skip-turn"), { ok: false, error: "wrong-phase" });
+});

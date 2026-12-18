@@ -132,6 +132,7 @@ export function LobbyPanel({
             <>
               <WhoamiConfigForm
                 config={lobby.whoamiConfig}
+                players={online}
                 disabled={disabled}
                 onChange={
                   isOwner ? (config) => void configure("lobby:configure-whoami", config) : undefined

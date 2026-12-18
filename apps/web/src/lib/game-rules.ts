@@ -6,6 +6,7 @@ import {
   type TaleclueConfig,
   type WhoamiConfig,
 } from "@resenhark/shared";
+import { MODE_LABEL, modeOf } from "./whoami";
 
 export function taleclueFullRules(config: TaleclueConfig = DEFAULT_TALECLUE_CONFIG): string[] {
   return [
@@ -131,8 +132,14 @@ export const GAME_COLOR: Record<GameType, string> = {
 };
 
 export function currentSettings(setup: RulesSetup): string[] {
-  if (setup.type === "whoami")
-    return [`Tempo por rodada: ${setup.config.minutes} min`, `Rodadas: ${setup.config.rounds}`];
+  if (setup.type === "whoami") {
+    const mode = modeOf(setup.config);
+    return [
+      `Modo: ${MODE_LABEL[mode]}`,
+      `Tempo por ${mode === "spotlight" ? "vez" : "rodada"}: ${setup.config.minutes} min`,
+      `Rodadas: ${setup.config.rounds}`,
+    ];
+  }
   if (setup.type === "taleclue")
     return [
       `Meta de pontos: ${setup.config.targetPoints}`,

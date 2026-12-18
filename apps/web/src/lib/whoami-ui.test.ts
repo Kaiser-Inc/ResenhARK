@@ -5,6 +5,7 @@ import {
   DEFAULT_TALECLUE_CONFIG,
   DEFAULT_WHOAMI_CONFIG,
   type RoomView,
+  type WhoamiConfig,
   type WhoamiView,
 } from "@resenhark/shared";
 import { createElement } from "react";
@@ -13,6 +14,7 @@ import { LobbyPanel } from "../components/lobby/lobby-panel";
 import { WhoamiBoard } from "../components/whoami/whoami-board";
 import { gameErrorMessage } from "./game-errors";
 import { GAME_RULES, currentSettings } from "./game-rules";
+import { maxMinutes, withMode } from "./whoami";
 
 type Player = WhoamiView["players"][number];
 const player = (id: string, patch: Partial<Player> = {}): Player => ({
@@ -38,6 +40,8 @@ const view: WhoamiView = {
   myWritten: null,
   cooldownUntil: null,
   questions: [],
+  turns: [],
+  focus: null,
   rounds: [],
   ranking: [],
   winners: [],
@@ -196,14 +200,51 @@ test("the podium shares tied positions and explains a game without a winner", ()
   assert.match(render({ ...over, winners: [] }), /Ninguém descobriu/);
 });
 
-const lobby = (online: number) =>
+const lobby = (online: number, whoamiConfig: WhoamiConfig = DEFAULT_WHOAMI_CONFIG) =>
   renderToStaticMarkup(
     createElement(LobbyPanel, {
-      room: { ...room, members: room.members.map((m, i) => ({ ...m, online: i < online })) },
+      room: {
+        ...room,
+        lobby: { ...room.lobby, whoamiConfig },
+        members: room.members.map((m, i) => ({ ...m, online: i < online })),
+      },
       send,
       connected: true,
     }),
   );
+
+test("CA1: the lobby offers the mode, rotation first, with the longest the game can take", () => {
+  assert.match(lobby(3), /Modo/);
+  assert.match(lobby(3), /Rotação/);
+  assert.match(lobby(3), /Até 10 min/);
+});
+
+test("CA4: in spotlight the limit is per turn and the estimate counts the players", () => {
+  const spot: WhoamiConfig = { mode: "spotlight", minutes: 3, rounds: 2 };
+  assert.match(lobby(3, spot), /Minutos por vez/);
+  assert.match(lobby(3, spot), /Jogador da rodada/);
+  assert.match(lobby(3, spot), /Até 18 min/);
+  assert.match(lobby(2, spot), /Até 12 min/);
+});
+
+test("CA4: the estimate counts at most 12 players", () => {
+  const spot: WhoamiConfig = { mode: "spotlight", minutes: 5, rounds: 3 };
+  assert.equal(maxMinutes(spot, 20), 180);
+  assert.equal(maxMinutes(DEFAULT_WHOAMI_CONFIG, 20), 10);
+});
+
+test("CA2: changing the mode resets the minutes to that mode's default", () => {
+  assert.deepEqual(withMode(DEFAULT_WHOAMI_CONFIG, "spotlight"), {
+    mode: "spotlight",
+    minutes: 3,
+    rounds: 2,
+  });
+  assert.deepEqual(withMode({ mode: "spotlight", minutes: 2, rounds: 1 }, "rotation"), {
+    mode: "rotation",
+    minutes: 5,
+    rounds: 1,
+  });
+});
 
 test("the lobby offers minutes and rounds, and asks for 2 players", () => {
   assert.match(lobby(2), /Minutos por rodada/);
@@ -219,8 +260,12 @@ test("errors and rules speak whoami's language", () => {
   assert.equal(GAME_RULES.whoami.name, "$sudo whoami");
   assert.match(GAME_RULES.whoami.players, /2 a 12/);
   assert.match(GAME_RULES.whoami.rules.join(" "), /compartilh\S+ a tela/);
-  assert.deepEqual(currentSettings({ type: "whoami", config: { minutes: 7, rounds: 3 } }), [
-    "Tempo por rodada: 7 min",
-    "Rodadas: 3",
-  ]);
+  assert.deepEqual(
+    currentSettings({ type: "whoami", config: { mode: "rotation", minutes: 7, rounds: 3 } }),
+    ["Modo: Rotação", "Tempo por rodada: 7 min", "Rodadas: 3"],
+  );
+  assert.deepEqual(
+    currentSettings({ type: "whoami", config: { mode: "spotlight", minutes: 2, rounds: 1 } }),
+    ["Modo: Jogador da rodada", "Tempo por vez: 2 min", "Rodadas: 1"],
+  );
 });
